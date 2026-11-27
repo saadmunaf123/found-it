@@ -1,158 +1,298 @@
-import Link from "next/dist/client/link";
+
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Menu, X } from "lucide-react";
+
+import { Auth } from "@/lib/auth";
 
 const Navbar = () => {
+    const pathname = usePathname();
+    const router = useRouter();
+
+    const [user, setUser] = useState(null);
+    const [mobileOpen, setMobileOpen] = useState(false);
+
+    // Get logged-in user
+    useEffect(() => {
+        const updateUser = () => {
+            setUser(Auth.getUser());
+        };
+
+        updateUser();
+
+        window.addEventListener("authChanged", updateUser);
+
+        return () => {
+            window.removeEventListener("authChanged", updateUser);
+        };
+    }, []);
+
+    // Close mobile menu when route changes
+    useEffect(() => {
+        setMobileOpen(false);
+    }, [pathname]);
+
+    // Generate user initials
+    const initials = (name) => {
+        if (!name) return "U";
+
+        return name
+            .trim()
+            .split(/\s+/)
+            .map((word) => word[0])
+            .join("")
+            .slice(0, 2)
+            .toUpperCase();
+    };
+
+    // Active route styling
+    const linkClass = (path) => {
+        const isActive = pathname === path;
+
+        return `rounded px-2 py-2 sm:px-3 transition-colors ${
+            isActive
+                ? "text-amber-600"
+                : "text-gray-600 hover:bg-white"
+        }`;
+    };
+
+    // Logout
+    const handleLogout = () => {
+        setMobileOpen(false);
+        Auth.logout();
+        setUser(null);
+
+        router.push("/");
+        router.refresh();
+    };
+
+    // Admin navigation links
+    const adminLinks = [
+        { name: "Dashboard", path: "/pages/admin" },
+        { name: "Users", path: "/pages/admin/users" },
+        { name: "Items", path: "/pages/admin/items" },
+        { name: "Claims", path: "/pages/admin/claims" },
+        { name: "Activity Logs", path: "/pages/admin/activity-logs" },
+    ];
+
+    // Normal user navigation links
+    const userLinks = [
+        { name: "Browse", path: "/pages/browse" },
+        ...(user
+            ? [
+                { name: "Report Lost", path: "/pages/lostpage" },
+                { name: "Report Found", path: "/pages/foundpage" },
+                { name: "Dashboard", path: "/pages/dashboardpage" },
+            ]
+            : []),
+    ];
+
+    const isAdmin = user?.role === "admin";
+
     return (
-        <nav className="w-full border-b border-nav bg-creame">
-            <div className="mx-auto flex min-h-16 w-full max-w-6xl items-center justify-between px-3 sm:px-6 md:px-10">
+        <nav className="sticky top-0 z-40 w-full border-b border-nav bg-creame/95 backdrop-blur">
 
-                <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+            <div className="mx-auto flex min-h-16 w-full max-w-7xl items-center justify-between px-4 sm:px-6">
 
+                {/* LOGO */}
+                <Link
+                    href={isAdmin ? "/admin" : "/"}
+                    className="flex min-w-0 items-center gap-2 sm:gap-4"
+                >
                     <div className="shrink-0 font-fraunces text-xl font-semibold tracking-wide sm:text-2xl">
-                        <span
-                            className="mr-1 inline-block h-[10px] w-[10px] rounded-full border border-[rgb(217,210,194)] bg-[rgb(246,243,236)]"
-                        ></span>
-
+                        <span className="mr-1 inline-block h-[10px] w-[10px] rounded-full border border-[rgb(217,210,194)] bg-[rgb(246,243,236)]"></span>
                         FoundIt<span className="text-amber-600">.</span>
                     </div>
 
-                    <div className="hidden shrink-0 items-center font-space-mono text-[10px] font-medium uppercase tracking-widest text-gray-500 sm:flex md:text-[11px] md:tracking-[0.2em]">
-                        CAMPUS REGISTRY
-                    </div>
+                    {isAdmin ? (
+                        <span className="hidden border-l border-gray-300 pl-3 font-space-mono text-[10px] uppercase tracking-widest text-gray-500 sm:block">
+                            Admin Panel
+                        </span>
+                    ) : (
+                        <span className="hidden shrink-0 font-space-mono text-[10px] font-medium uppercase tracking-widest text-gray-500 sm:flex md:text-[11px] md:tracking-[0.2em]">
+                            CAMPUS REGISTRY
+                        </span>
+                    )}
+                </Link>
 
+                {/* DESKTOP NAVIGATION */}
+                <div className="hidden items-center gap-1 font-space-mono text-[11px] font-medium uppercase tracking-widest md:flex">
+
+                    {isAdmin ? (
+                        <>
+                            {adminLinks.map((item) => (
+                                <Link
+                                    key={item.path}
+                                    href={item.path}
+                                    className={`rounded px-3 py-2 transition-colors ${
+                                        pathname === item.path
+                                            ? "bg-white text-amber-600"
+                                            : "text-gray-600 hover:bg-white hover:text-gray-900"
+                                    }`}
+                                >
+                                    {item.name}
+                                </Link>
+                            ))}
+                        </>
+                    ) : (
+                        <>
+                            {userLinks.map((item) => (
+                                <Link
+                                    key={item.path}
+                                    href={item.path}
+                                    className={linkClass(item.path)}
+                                >
+                                    {item.name}
+                                </Link>
+                            ))}
+
+                            {!user && (
+                                <>
+                                    <Link
+                                        href="/pages/loginpage"
+                                        className={linkClass("/pages/loginpage")}
+                                    >
+                                        Log In
+                                    </Link>
+
+                                    <Link
+                                        href="/pages/register"
+                                        className="rounded-sm bg-gray-800 px-3 py-2 text-white transition hover:bg-gray-700"
+                                    >
+                                        Register
+                                    </Link>
+                                </>
+                            )}
+                        </>
+                    )}
+
+                    {/* Profile / Logout */}
+                    {user && (
+                        <button
+                            type="button"
+                            onClick={handleLogout}
+                            title={`${user.name} — Log out`}
+                            aria-label={`${user.name} — Log out`}
+                            className="ml-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-900 font-space-mono text-[10px] font-semibold text-white transition hover:bg-gray-700"
+                        >
+                            {initials(user.name)}
+                        </button>
+                    )}
                 </div>
 
-                <div className="ml-2 flex shrink-0 items-center gap-0.5 font-space-mono text-[10px] font-medium uppercase tracking-widest sm:ml-4 sm:gap-1 sm:text-[11px] md:tracking-[0.2em]">
-
-                    <Link href="/pages/browse" className="rounded px-2 py-2 text-amber-600 hover:bg-white sm:px-3">
-                        Browse
-                    </Link>
-
-                    <Link href="/pages/loginpage" className="rounded px-2 py-2 text-gray-600 hover:bg-white sm:px-3">
-                        Log In
-                    </Link>
-
-                    <Link href="/pages/register" className="rounded-sm bg-gray-800 px-2 py-2 text-white hover:bg-gray-700 sm:mx-1 sm:px-3 md:mx-2">
-                        Register
-                    </Link>
-
-                </div>
-
+                {/* MOBILE MENU BUTTON */}
+                <button
+                    type="button"
+                    onClick={() => setMobileOpen(!mobileOpen)}
+                    aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
+                    aria-expanded={mobileOpen}
+                    className="flex h-10 w-10 items-center justify-center rounded-md text-gray-800 transition hover:bg-white md:hidden"
+                >
+                    {mobileOpen ? (
+                        <X size={23} />
+                    ) : (
+                        <Menu size={23} />
+                    )}
+                </button>
             </div>
+
+            {/* MOBILE NAVIGATION DROPDOWN */}
+            {mobileOpen && (
+                <div className="border-t border-nav bg-creame px-4 py-4 shadow-md md:hidden">
+
+                    <div className="flex flex-col gap-1 font-space-mono text-[11px] font-medium uppercase tracking-widest">
+
+                        {isAdmin ? (
+                            <>
+                                <div className="mb-2 border-b border-gray-200 pb-3 text-[10px] text-gray-500">
+                                    ADMINISTRATION
+                                </div>
+
+                                {adminLinks.map((item) => (
+                                    <Link
+                                        key={item.path}
+                                        href={item.path}
+                                        className={`rounded-md px-4 py-3 transition-colors ${
+                                            pathname === item.path
+                                                ? "bg-white text-amber-600"
+                                                : "text-gray-600 hover:bg-white"
+                                        }`}
+                                    >
+                                        {item.name}
+                                    </Link>
+                                ))}
+                            </>
+                        ) : (
+                            <>
+                                {userLinks.map((item) => (
+                                    <Link
+                                        key={item.path}
+                                        href={item.path}
+                                        className={`rounded-md px-4 py-3 transition-colors ${
+                                            pathname === item.path
+                                                ? "bg-white text-amber-600"
+                                                : "text-gray-600 hover:bg-white"
+                                        }`}
+                                    >
+                                        {item.name}
+                                    </Link>
+                                ))}
+
+                                {!user && (
+                                    <>
+                                        <Link
+                                            href="/pages/loginpage"
+                                            className="rounded-md px-4 py-3 text-gray-600 transition hover:bg-white"
+                                        >
+                                            Log In
+                                        </Link>
+
+                                        <Link
+                                            href="/pages/register"
+                                            className="mt-1 rounded-md bg-gray-800 px-4 py-3 text-center text-white transition hover:bg-gray-700"
+                                        >
+                                            Register
+                                        </Link>
+                                    </>
+                                )}
+                            </>
+                        )}
+
+                        {/* MOBILE USER PROFILE */}
+                        {user && (
+                            <div className="mt-3 flex items-center justify-between border-t border-gray-200 pt-4">
+                                <div className="flex items-center gap-3">
+                                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gray-900 text-white">
+                                        {initials(user.name)}
+                                    </div>
+
+                                    <div className="normal-case tracking-normal">
+                                        <p className="text-xs font-semibold text-gray-800">
+                                            {user.name}
+                                        </p>
+                                        <p className="mt-1 text-[9px] text-gray-500">
+                                            {isAdmin ? "Administrator" : "User"}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    onClick={handleLogout}
+                                    className="rounded-md bg-gray-800 px-4 py-2 text-[10px] text-white transition hover:bg-gray-700"
+                                >
+                                    Logout
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
         </nav>
     );
 };
 
 export default Navbar;
-
-// const Navbar = () => {
-//     return (
-//         <main className="relative min-h-screen overflow-x-hidden bg-[#0f1226] text-white">
-//             {/* SVG filter used by the glass navbar for the "liquid" refraction */}
-//             <svg width="0" height="0" className="absolute" aria-hidden="true">
-//                 <filter id="liquid-glass" x="0" y="0" width="100%" height="100%">
-//                     <feTurbulence type="fractalNoise" baseFrequency="0.008 0.012" numOctaves="2" seed="3" result="noise" />
-//                     <feGaussianBlur in="noise" stdDeviation="2" result="soft" />
-//                     <feDisplacementMap in="SourceGraphic" in2="soft" scale="30" xChannelSelector="R" yChannelSelector="G" />
-//                 </filter>
-//             </svg>
-
-//             {/* Colourful shapes so the glass has something to bend */}
-//             <div className="pointer-events-none absolute inset-0 -z-0">
-//                 <div className="absolute -left-24 top-20 h-96 w-96 rounded-full bg-fuchsia-500/70 blur-3xl" />
-//                 <div className="absolute right-0 top-64 h-[28rem] w-[28rem] rounded-full bg-cyan-400/60 blur-3xl" />
-//                 <div className="absolute bottom-0 left-1/3 h-96 w-96 rounded-full bg-amber-400/50 blur-3xl" />
-//             </div>
-
-
-//             {/* Liquid glass navbar */}
-//             <header className="fixed inset-x-0 top-4 z-50 flex justify-center px-4">
-//                 <nav className="glass relative flex w-full max-w-3xl items-center justify-between rounded-full px-6 py-3">
-//                     {/* Logo */}
-//                     <a
-//                         href="#"
-//                         className="relative z-10 shrink-0 text-lg font-bold tracking-tight text-white"
-//                     >
-//                         Lumen<span className="text-cyan-300">.</span>
-//                     </a>
-
-//                     {/* Navigation links */}
-//                     <ul className="relative z-10 hidden items-center gap-1 sm:flex">
-//                         {[
-//                             ["Features", "#features"],
-//                             ["About", "#about"],
-//                             ["Contact", "#contact"],
-//                         ].map(([label, href]) => (
-//                             <li key={label}>
-//                                 <a
-//                                     href={href}
-//                                     className="
-//               glass-link block rounded-full
-//               px-4 py-2 text-sm font-medium
-//               text-white/80
-//             "
-//                                 >
-//                                     {label}
-//                                 </a>
-//                             </li>
-//                         ))}
-//                     </ul>
-
-//                     {/* CTA */}
-//                     <a
-//                         href="#contact"
-//                         className="
-//         glass-cta relative z-10 shrink-0
-//         rounded-full px-4 py-2
-//         text-sm font-semibold text-slate-900
-//         sm:px-5
-//       "
-//                     >
-//                         Get started <span aria-hidden="true">↗</span>
-//                     </a>
-//                 </nav>
-//             </header>
-
-
-//             {/* Hero */}
-//             <section className="relative z-10 mx-auto max-w-3xl px-6 pb-24 pt-44 text-center">
-//                 <h1 className="text-5xl font-bold tracking-tight sm:text-6xl">Simple tools for calmer days</h1>
-//                 <p className="mx-auto mt-6 max-w-xl text-lg text-white/80">
-//                     Lumen keeps your notes, tasks and reminders in one quiet place, so you can focus on what matters.
-//                 </p>
-//                 <a href="#features" className="mt-10 inline-block rounded-full bg-white px-6 py-3 font-semibold text-slate-900">
-//                     See what it does
-//                 </a>
-//             </section>
-
-//             {/* Features */}
-//             <section id="features" className="relative z-10 mx-auto grid max-w-4xl gap-6 px-6 pb-24 sm:grid-cols-3">
-//                 {[
-//                     ["Notes", "Write ideas down fast and find them again in seconds."],
-//                     ["Tasks", "A short list for today, and a longer one for later."],
-//                     ["Reminders", "Gentle nudges at the right time, never noisy."],
-//                 ].map(([title, text]) => (
-//                     <div key={title} className="rounded-2xl bg-white/10 p-6 ring-1 ring-white/15 backdrop-blur-md">
-//                         <h3 className="text-xl font-semibold">{title}</h3>
-//                         <p className="mt-2 text-white/75">{text}</p>
-//                     </div>
-//                 ))}
-//             </section>
-
-//             {/* About */}
-//             <section id="about" className="relative z-10 mx-auto max-w-2xl px-6 pb-24 text-center">
-//                 <h2 className="text-3xl font-bold">Built to stay out of the way</h2>
-//                 <p className="mt-4 text-white/80">
-//                     No dashboards, no clutter. Just the few things you need, working the way you expect.
-//                 </p>
-//             </section>
-
-//             {/* Contact / footer */}
-//             <footer id="contact" className="relative z-10 pb-12 text-center text-sm text-white/70">
-//                 <p>hello@lumen.example</p>
-//                 <p className="mt-1">© 2026 Lumen</p>
-//             </footer>
-//         </main>
-//     );
-// }
-
-// export default Navbar;

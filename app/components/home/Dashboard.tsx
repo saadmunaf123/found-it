@@ -7,7 +7,7 @@ const Dashboard = () => {
         <div>
             <Header/>
             <Search/>
-            <Reports/>
+            {/* <Reports/> */}
         </div>
     );
 }

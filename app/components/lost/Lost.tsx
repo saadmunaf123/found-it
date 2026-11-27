@@ -1,35 +1,130 @@
+
 "use client";
 
-import { useParams } from "next/navigation";
 import { useRef, useState, useEffect } from "react";
+import LostFooter from "./LostFooter";
+import LostHero from "./LostHero";
+import { Api } from "@/lib/api";
 
 export default function Lost() {
-    //   const params = useParams();
-    //   const type = String(params.type || "").toUpperCase();
-
-    //   const isLost = type === "LOST";
-    //   const isFound = type === "FOUND";
-
+    // Keep LOST type hardcoded
     const type = "LOST";
     const isLost = true;
     const isFound = false;
 
-    const [file, setFile] = useState<File | null>(null);
-    const [preview, setPreview] = useState<string>("");
-    const fileRef = useRef<HTMLInputElement | null>(null);
+    const [file, setFile] = useState(null);
+    const [preview, setPreview] = useState("");
+    const [loading, setLoading] = useState(false);
 
+    const [message, setMessage] = useState({
+        text: "",
+        type: "",
+    });
+
+    const fileRef = useRef(null);
+
+    // Clean up image preview URL
     useEffect(() => {
         return () => {
-            if (preview) URL.revokeObjectURL(preview);
+            if (preview) {
+                URL.revokeObjectURL(preview);
+            }
         };
     }, [preview]);
 
-    function handleFile(selectedFile: File | undefined) {
-        if (!selectedFile || !selectedFile.type.startsWith("image/")) return;
+    // Handle image selection
+    function handleFile(selectedFile) {
+        if (!selectedFile) return;
+
+        if (!selectedFile.type.startsWith("image/")) {
+            setMessage({
+                text: "Please select a valid image file.",
+                type: "error",
+            });
+            return;
+        }
+
+        // Optional size limit: 5 MB
+        if (selectedFile.size > 5 * 1024 * 1024) {
+            setMessage({
+                text: "Image size must be less than 5 MB.",
+                type: "error",
+            });
+            return;
+        }
+
+        setMessage({ text: "", type: "" });
 
         setFile(selectedFile);
         setPreview(URL.createObjectURL(selectedFile));
     }
+
+    // Submit lost item report
+
+    async function handleSubmit(e) {
+        e.preventDefault();
+
+        setMessage({
+            text: "",
+            type: "",
+        });
+
+        const form = e.currentTarget;
+        const formData = new FormData(form);
+
+        // Create multipart form data
+        const itemData = new FormData();
+
+        itemData.append(
+            "title",
+            String(formData.get("title") || "").trim()
+        );
+
+        itemData.append("category", formData.get("category") || "");
+        itemData.append("brand", String(formData.get("brand") || "").trim());
+        itemData.append("color", String(formData.get("color") || "").trim());
+        itemData.append("location", String(formData.get("location") || "").trim());
+        itemData.append("date", formData.get("date") || "");
+        itemData.append(
+            "description",
+            String(formData.get("description") || "").trim()
+        );
+
+        itemData.append("type", "LOST");
+
+        // Attach selected image
+        if (file) {
+            itemData.append("image", file);
+        }
+
+        try {
+            setLoading(true);
+
+            const result = await Api.createLostItem(itemData);
+
+            setMessage({
+                text: result.message || "Lost item reported successfully!",
+                type: "success",
+            });
+
+            // Reset form
+            form.reset();
+            setFile(null);
+            setPreview("");
+
+        } catch (error) {
+            setMessage({
+                text: error instanceof Error
+                    ? error.message
+                    : "Something went wrong. Please try again.",
+                type: "error",
+            });
+
+        } finally {
+            setLoading(false);
+        }
+    }
+
 
     const accent = isLost ? "#D97757" : "#71866A";
     const accentLight = isLost ? "#FFF0E9" : "#EDF3E9";
@@ -51,189 +146,23 @@ export default function Lost() {
 
     return (
         <main className="relative min-h-screen overflow-hidden bg-[#F7F3EB] px-4 py-10 sm:px-6 sm:py-14">
+
             {/* Soft background decoration */}
             <div
                 className="pointer-events-none absolute -left-32 top-48 h-80 w-80 rounded-full blur-3xl"
                 style={{ backgroundColor: `${accent}12` }}
             />
+
             <div className="pointer-events-none absolute -right-28 top-[35rem] h-80 w-80 rounded-full bg-[#E9C89D]/20 blur-3xl" />
 
             <div className="relative mx-auto max-w-6xl">
+
                 {/* Hero section */}
-                <section className="mx-auto mb-9 grid max-w-5xl grid-cols-1 items-center gap-7 sm:mb-12 sm:grid-cols-[1fr_auto] sm:gap-10">
-                    <div>
-                        <div
-                            className="mb-5 inline-flex items-center gap-2 rounded-full border px-4 py-2"
-                            style={{
-                                backgroundColor: accentLight,
-                                borderColor: `${accent}35`,
-                                color: accentDark,
-                            }}
-                        >
-                            <span
-                                className="h-2 w-2 rounded-full"
-                                style={{ backgroundColor: accent }}
-                            />
-                            <span className="font-tag text-[10px] font-bold uppercase tracking-[0.2em]">
-                                {isLost ? "Lost something?" : "Found something?"}
-                            </span>
-                        </div>
-
-                        <h1 className="max-w-2xl font-display text-4xl font-semibold leading-[1.12] tracking-tight text-[#202B32] sm:text-5xl lg:text-6xl">
-                            {title}
-                            <span style={{ color: accent }}>.</span>
-                        </h1>
-
-                        <p className="mt-5 max-w-2xl text-sm leading-7 text-[#747168] sm:text-base sm:leading-8">
-                            {description}
-                        </p>
-
-                        <div className="mt-5 flex items-center gap-2 text-xs font-medium text-[#77756B]">
-                            <svg
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                className="h-4 w-4"
-                                style={{ color: accent }}
-                                aria-hidden="true"
-                            >
-                                <path
-                                    d="M12 3L19 6V11C19 15.5 16 19 12 21C8 19 5 15.5 5 11V6L12 3Z"
-                                    stroke="currentColor"
-                                    strokeWidth="1.7"
-                                    strokeLinejoin="round"
-                                />
-                                <path
-                                    d="M9 12L11 14L15 10"
-                                    stroke="currentColor"
-                                    strokeWidth="1.7"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                />
-                            </svg>
-                            <span>Every detail helps reunite an item with its owner.</span>
-                        </div>
-                    </div>
-
-                    {/* Colorful illustration */}
-                    <div
-                        className="relative hidden h-48 w-48 items-center justify-center rounded-[2.5rem] border shadow-sm sm:flex lg:h-56 lg:w-56"
-                        style={{
-                            backgroundColor: accentLight,
-                            borderColor: `${accent}30`,
-                        }}
-                    >
-                        <div
-                            className="absolute right-5 top-5 flex h-10 w-10 items-center justify-center rounded-2xl bg-white shadow-sm"
-                            style={{ color: accent }}
-                        >
-                            <svg
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                className="h-5 w-5"
-                                aria-hidden="true"
-                            >
-                                <path
-                                    d="M12 3V6M12 18V21M3 12H6M18 12H21M5.6 5.6L7.7 7.7M16.3 16.3L18.4 18.4M18.4 5.6L16.3 7.7M7.7 16.3L5.6 18.4"
-                                    stroke="currentColor"
-                                    strokeWidth="1.7"
-                                    strokeLinecap="round"
-                                />
-                            </svg>
-                        </div>
-
-                        <div className="relative flex h-28 w-28 items-center justify-center rounded-[2rem] bg-white shadow-[0_12px_30px_rgba(38,50,56,0.08)]">
-                            <svg
-                                viewBox="0 0 100 100"
-                                fill="none"
-                                className="h-24 w-24"
-                                aria-hidden="true"
-                            >
-                                <path
-                                    d="M34 34V26C34 17 41 11 50 11S66 17 66 26V34"
-                                    stroke="#263238"
-                                    strokeWidth="4"
-                                    strokeLinecap="round"
-                                />
-                                <rect
-                                    x="20"
-                                    y="31"
-                                    width="60"
-                                    height="55"
-                                    rx="13"
-                                    fill={isLost ? "#F5D7CA" : "#DCE8D6"}
-                                    stroke="#263238"
-                                    strokeWidth="3"
-                                />
-                                <path
-                                    d="M28 49H72"
-                                    stroke="#263238"
-                                    strokeWidth="3"
-                                    strokeLinecap="round"
-                                />
-                                <rect
-                                    x="43"
-                                    y="56"
-                                    width="14"
-                                    height="12"
-                                    rx="3"
-                                    fill="#263238"
-                                />
-                            </svg>
-
-                            <div
-                                className="absolute -bottom-3 -right-3 flex h-11 w-11 items-center justify-center rounded-2xl text-white shadow-md"
-                                style={{ backgroundColor: accent }}
-                            >
-                                {isLost ? (
-                                    <svg
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        className="h-5 w-5"
-                                        aria-hidden="true"
-                                    >
-                                        <circle
-                                            cx="10.5"
-                                            cy="10.5"
-                                            r="6.5"
-                                            stroke="currentColor"
-                                            strokeWidth="2"
-                                        />
-                                        <path
-                                            d="M15.5 15.5L21 21"
-                                            stroke="currentColor"
-                                            strokeWidth="2"
-                                            strokeLinecap="round"
-                                        />
-                                    </svg>
-                                ) : (
-                                    <svg
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        className="h-5 w-5"
-                                        aria-hidden="true"
-                                    >
-                                        <path
-                                            d="M5 12.5L9.5 17L19 7"
-                                            stroke="currentColor"
-                                            strokeWidth="2.2"
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                        />
-                                    </svg>
-                                )}
-                            </div>
-                        </div>
-
-                        <span
-                            className="absolute bottom-5 left-5 h-3 w-3 rounded-full"
-                            style={{ backgroundColor: accent }}
-                        />
-                        <span className="absolute left-8 top-8 h-2 w-2 rounded-full bg-[#E6B66D]" />
-                    </div>
-                </section>
+                <LostHero />
 
                 {/* Form card */}
                 <section className="mx-auto max-w-5xl overflow-hidden rounded-[1.75rem] border border-[#EAE3D8] bg-[#FFFEFC] shadow-[0_20px_60px_rgba(56,46,30,0.07)]">
+
                     {/* Colored top strip */}
                     <div
                         className="h-1.5 w-full"
@@ -243,10 +172,13 @@ export default function Lost() {
                     />
 
                     <div className="p-5 sm:p-8 md:p-10 lg:p-12">
+
                         {/* Form heading */}
                         <div className="mb-8 flex items-center justify-between gap-4 border-b border-[#EAE3D8] pb-6">
+
                             <div>
                                 <div className="mb-2 flex items-center gap-2">
+
                                     <span
                                         className="flex h-8 w-8 items-center justify-center rounded-xl"
                                         style={{
@@ -266,6 +198,7 @@ export default function Lost() {
                                                 strokeWidth="1.6"
                                                 strokeLinejoin="round"
                                             />
+
                                             <path
                                                 d="M13.5 4V9H18.5M8.5 13H15.5M8.5 16.5H13"
                                                 stroke="currentColor"
@@ -274,6 +207,7 @@ export default function Lost() {
                                             />
                                         </svg>
                                     </span>
+
                                     <span
                                         className="font-tag text-[10px] font-bold uppercase tracking-[0.17em]"
                                         style={{ color: accentDark }}
@@ -285,6 +219,7 @@ export default function Lost() {
                                 <h2 className="font-display text-2xl font-semibold text-[#263238] sm:text-3xl">
                                     Item details
                                 </h2>
+
                                 <p className="mt-2 text-xs leading-6 text-[#817B70] sm:text-sm">
                                     Fields marked with * are required.
                                 </p>
@@ -292,7 +227,10 @@ export default function Lost() {
 
                             <div
                                 className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-2xl sm:flex"
-                                style={{ backgroundColor: accentLight, color: accentDark }}
+                                style={{
+                                    backgroundColor: accentLight,
+                                    color: accentDark,
+                                }}
                             >
                                 <svg
                                     viewBox="0 0 24 24"
@@ -306,6 +244,7 @@ export default function Lost() {
                                         strokeWidth="1.6"
                                         strokeLinejoin="round"
                                     />
+
                                     <path
                                         d="M13.5 4V9H18.5M8.5 13H15.5M8.5 16.5H15.5"
                                         stroke="currentColor"
@@ -316,15 +255,32 @@ export default function Lost() {
                             </div>
                         </div>
 
+                        {/* Success / Error Message */}
+                        {message.text && (
+                            <div
+                                role="alert"
+                                aria-live="polite"
+                                className={`mb-6 rounded-xl px-4 py-3 text-sm ${message.type === "success"
+                                    ? "bg-green-100 text-green-700"
+                                    : "bg-red-100 text-red-700"
+                                    }`}
+                            >
+                                {message.text}
+                            </div>
+                        )}
+
+                        {/* Lost Item Form */}
                         <form
-                            onSubmit={(e) => e.preventDefault()}
+                            onSubmit={handleSubmit}
                             className="grid grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-2 sm:gap-y-7"
                         >
+
                             {/* Item name */}
                             <div className="sm:col-span-2">
                                 <label htmlFor="title" className={labelClass}>
                                     Item name <span style={{ color: accent }}>*</span>
                                 </label>
+
                                 <input
                                     id="title"
                                     name="title"
@@ -339,6 +295,7 @@ export default function Lost() {
                                 <label htmlFor="category" className={labelClass}>
                                     Category
                                 </label>
+
                                 <select
                                     id="category"
                                     name="category"
@@ -363,6 +320,7 @@ export default function Lost() {
                                 <label htmlFor="brand" className={labelClass}>
                                     Brand
                                 </label>
+
                                 <input
                                     id="brand"
                                     name="brand"
@@ -376,6 +334,7 @@ export default function Lost() {
                                 <label htmlFor="color" className={labelClass}>
                                     Color
                                 </label>
+
                                 <input
                                     id="color"
                                     name="color"
@@ -387,8 +346,9 @@ export default function Lost() {
                             {/* Location */}
                             <div>
                                 <label htmlFor="location" className={labelClass}>
-                                    {isLost ? "Location lost" : "Location found"}
+                                    Location lost
                                 </label>
+
                                 <input
                                     id="location"
                                     name="location"
@@ -400,8 +360,9 @@ export default function Lost() {
                             {/* Date */}
                             <div className="sm:col-span-2">
                                 <label htmlFor="date" className={labelClass}>
-                                    {isLost ? "Date lost" : "Date found"}
+                                    Date lost
                                 </label>
+
                                 <input
                                     id="date"
                                     name="date"
@@ -415,6 +376,7 @@ export default function Lost() {
                                 <label htmlFor="description" className={labelClass}>
                                     Description
                                 </label>
+
                                 <textarea
                                     id="description"
                                     name="description"
@@ -422,8 +384,10 @@ export default function Lost() {
                                     placeholder="Describe the item's appearance, condition, or identifying details..."
                                     className={`${inputClass} min-h-32 resize-y`}
                                 />
+
                                 <div className="mt-2 flex items-start gap-2 text-xs leading-5 text-[#817B70]">
                                     <span style={{ color: accent }}>✳</span>
+
                                     <span>
                                         Include details that could help identify the item.
                                     </span>
@@ -454,7 +418,10 @@ export default function Lost() {
                                     }}
                                     onClick={() => fileRef.current?.click()}
                                     onKeyDown={(e) => {
-                                        if (e.key === "Enter" || e.key === " ") {
+                                        if (
+                                            e.key === "Enter" ||
+                                            e.key === " "
+                                        ) {
                                             e.preventDefault();
                                             fileRef.current?.click();
                                         }
@@ -496,7 +463,9 @@ export default function Lost() {
                                     )}
 
                                     <span className="text-sm font-semibold text-[#263238]">
-                                        {file ? file.name : "Click to upload a photo"}
+                                        {file
+                                            ? file.name
+                                            : "Click to upload a photo"}
                                     </span>
 
                                     <span className="mt-1.5 text-xs text-[#817B70]">
@@ -521,9 +490,13 @@ export default function Lost() {
                             <div className="pt-2 sm:col-span-2">
                                 <button
                                     type="submit"
-                                    className="group flex w-full items-center justify-center gap-3 rounded-xl bg-[#263238] px-5 py-4 font-tag text-xs font-bold uppercase tracking-[0.17em] text-white shadow-[0_6px_15px_rgba(38,50,56,0.13)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#35464D] hover:shadow-lg active:translate-y-0"
+                                    disabled={loading}
+                                    className="group flex w-full items-center justify-center gap-3 rounded-xl bg-[#263238] px-5 py-4 font-tag text-xs font-bold uppercase tracking-[0.17em] text-white shadow-[0_6px_15px_rgba(38,50,56,0.13)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#35464D] hover:shadow-lg active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60"
                                 >
-                                    Submit report
+                                    {loading
+                                        ? "Submitting..."
+                                        : "Submit report"}
+
                                     <span
                                         className="flex h-7 w-7 items-center justify-center rounded-lg transition group-hover:translate-x-1"
                                         style={{ backgroundColor: accent }}
@@ -559,6 +532,7 @@ export default function Lost() {
                                             strokeWidth="1.6"
                                             strokeLinejoin="round"
                                         />
+
                                         <path
                                             d="M9 12L11 14L15 10"
                                             stroke="currentColor"
@@ -567,6 +541,7 @@ export default function Lost() {
                                             strokeLinejoin="round"
                                         />
                                     </svg>
+
                                     Your details help reunite items with their owners.
                                 </div>
                             </div>
@@ -575,18 +550,8 @@ export default function Lost() {
                 </section>
 
                 {/* Footer message */}
-                <div className="mx-auto mt-8 flex max-w-5xl flex-col items-center gap-2 text-center">
-                    <div className="flex items-center gap-2">
-                        <span className="h-px w-7 bg-[#D9C8B2]" />
-                        <span className="font-tag text-[10px] font-bold uppercase tracking-[0.2em] text-[#8C8173]">
-                            FoundIt · Campus Registry
-                        </span>
-                        <span className="h-px w-7 bg-[#D9C8B2]" />
-                    </div>
-                    <p className="text-xs text-[#A49A8D]">
-                        Every item deserves a way home.
-                    </p>
-                </div>
+                <LostFooter />
+
             </div>
         </main>
     );

@@ -1,7 +1,7 @@
 "use client";
 
-import { useParams } from "next/navigation";
 import { useRef, useState, useEffect } from "react";
+import { Api } from "@/lib/api";
 
 export default function Lost() {
     //   const params = useParams();
@@ -10,13 +10,20 @@ export default function Lost() {
     //   const isLost = type === "LOST";
     //   const isFound = type === "FOUND";
 
-    const type = "LOST";
+    const type = "FOUND";
     const isLost = false;
     const isFound = true;
 
-    const [file, setFile] = useState<File | null>(null);
-    const [preview, setPreview] = useState<string>("");
-    const fileRef = useRef<HTMLInputElement | null>(null);
+    const [file, setFile] = useState(null);
+    const [preview, setPreview] = useState("");
+    const [loading, setLoading] = useState(false);
+
+    const [message, setMessage] = useState({
+        text: "",
+        type: "",
+    });
+
+    const fileRef = useRef(null);
 
     useEffect(() => {
         return () => {
@@ -24,8 +31,26 @@ export default function Lost() {
         };
     }, [preview]);
 
-    function handleFile(selectedFile: File | undefined) {
-        if (!selectedFile || !selectedFile.type.startsWith("image/")) return;
+    function handleFile(selectedFile) {
+        if (!selectedFile) return;
+
+        if (!selectedFile.type.startsWith("image/")) {
+            setMessage({
+                text: "Please select a valid image.",
+                type: "error",
+            });
+            return;
+        }
+
+        if (selectedFile.size > 5 * 1024 * 1024) {
+            setMessage({
+                text: "Image size must be less than 5 MB.",
+                type: "error",
+            });
+            return;
+        }
+
+        setMessage({ text: "", type: "" });
 
         setFile(selectedFile);
         setPreview(URL.createObjectURL(selectedFile));
@@ -48,6 +73,67 @@ export default function Lost() {
 
     const labelClass =
         "mb-2 block text-[10px] font-bold uppercase tracking-[0.18em] text-[#68685F]";
+
+    async function handleSubmit(e) {
+        e.preventDefault();
+
+        setMessage({
+            text: "",
+            type: "",
+        });
+
+        const form = e.currentTarget;
+        const formData = new FormData(form);
+
+        const itemData = new FormData();
+
+        itemData.append(
+            "title",
+            String(formData.get("title") || "").trim()
+        );
+
+        itemData.append("category", formData.get("category") || "");
+        itemData.append("brand", formData.get("brand") || "");
+        itemData.append("color", formData.get("color") || "");
+        itemData.append("location", formData.get("location") || "");
+        itemData.append("date", formData.get("date") || "");
+        itemData.append(
+            "description",
+            formData.get("description") || ""
+        );
+
+        itemData.append("type", "FOUND");
+
+        if (file) {
+            itemData.append("image", file);
+        }
+
+        try {
+            setLoading(true);
+
+            const result = await Api.createFoundItem(itemData);
+
+            setMessage({
+                text: result.message || "Found item reported successfully!",
+                type: "success",
+            });
+
+            form.reset();
+            setFile(null);
+            setPreview("");
+
+        } catch (error) {
+            setMessage({
+                text: error instanceof Error
+                    ? error.message
+                    : "Something went wrong. Please try again.",
+                type: "error",
+            });
+
+        } finally {
+            setLoading(false);
+        }
+    }
 
     return (
         <main className="relative min-h-screen overflow-hidden bg-[#F7F3EB] px-4 py-10 sm:px-6 sm:py-14">
@@ -316,8 +402,21 @@ export default function Lost() {
                             </div>
                         </div>
 
+                        {message.text && (
+                            <div
+                                role="alert"
+                                aria-live="polite"
+                                className={`mb-6 rounded-xl px-4 py-3 text-sm ${message.type === "success"
+                                    ? "bg-green-100 text-green-700"
+                                    : "bg-red-100 text-red-700"
+                                    }`}
+                            >
+                                {message.text}
+                            </div>
+                        )}
+
                         <form
-                            onSubmit={(e) => e.preventDefault()}
+                            onSubmit={handleSubmit}
                             className="grid grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-2 sm:gap-y-7"
                         >
                             {/* Item name */}
@@ -521,8 +620,10 @@ export default function Lost() {
                             <div className="pt-2 sm:col-span-2">
                                 <button
                                     type="submit"
-                                    className="group flex w-full items-center justify-center gap-3 rounded-xl bg-[#263238] px-5 py-4 font-tag text-xs font-bold uppercase tracking-[0.17em] text-white shadow-[0_6px_15px_rgba(38,50,56,0.13)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#35464D] hover:shadow-lg active:translate-y-0"
+                                    disabled={loading}
+                                    className="group flex w-full items-center justify-center gap-3 rounded-xl bg-[#263238] px-5 py-4 font-tag text-xs font-bold uppercase tracking-[0.17em] text-white shadow-[0_6px_15px_rgba(38,50,56,0.13)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#35464D] hover:shadow-lg active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60"
                                 >
+                                    {loading ? "Submitting..." : "Submit report"}
                                     Submit report
                                     <span
                                         className="flex h-7 w-7 items-center justify-center rounded-lg transition group-hover:translate-x-1"
