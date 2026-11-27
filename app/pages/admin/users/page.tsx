@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -25,23 +25,60 @@ import { Auth } from "@/lib/auth";
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
+
+type UserRole = "admin" | "user" | string;
+
+interface AdminUser {
+  _id: string;
+  id?: string;
+  name: string;
+  email: string;
+  phone?: string | null;
+  role: UserRole;
+  createdAt?: string | Date | null;
+}
+
+interface AdminUsersPagination {
+  totalUsers: number;
+  currentPage: number;
+  totalPages: number;
+  pageSize: number;
+}
+
+interface AdminUsersResponse {
+  users?: AdminUser[];
+  pagination?: Partial<AdminUsersPagination>;
+  message?: string;
+}
+
+interface AdminUserActionResponse {
+  message?: string;
+}
+
+const DEFAULT_USERS_PAGINATION: AdminUsersPagination = {
+  totalUsers: 0,
+  currentPage: 1,
+  totalPages: 1,
+  pageSize: 10,
+};
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}
+
+
 export default function AdminUsersPage() {
   const router = useRouter();
 
-  const [users, setUsers] = useState([]);
+  const [users, setUsers] = useState<AdminUser[]>([]);
   const [search, setSearch] = useState("");
   const [role, setRole] = useState("ALL");
   const [page, setPage] = useState(1);
 
-  const [pagination, setPagination] = useState({
-    totalUsers: 0,
-    currentPage: 1,
-    totalPages: 1,
-    pageSize: 10,
-  });
+  const [pagination, setPagination] = useState<AdminUsersPagination>(DEFAULT_USERS_PAGINATION);
 
   const [loading, setLoading] = useState(true);
-  const [updatingId, setUpdatingId] = useState(null);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -49,7 +86,7 @@ export default function AdminUsersPage() {
   const currentUserId = currentUser?._id || currentUser?.id;
 
   // Load users from backend
-  const loadUsers = async () => {
+  const loadUsers = async (): Promise<void> => {
     try {
       setLoading(true);
       setError("");
@@ -83,23 +120,19 @@ export default function AdminUsersPage() {
         }
       );
 
-      const data = await response.json();
+      const data = (await response.json()) as AdminUsersResponse;
 
       if (!response.ok) {
         throw new Error(data.message || "Failed to load users");
       }
 
       setUsers(data.users || []);
-      setPagination(
-        data.pagination || {
-          totalUsers: 0,
-          currentPage: 1,
-          totalPages: 1,
-          pageSize: 10,
-        }
-      );
-    } catch (err) {
-      setError(err.message || "Unable to load users");
+      setPagination({
+        ...DEFAULT_USERS_PAGINATION,
+        ...data.pagination,
+      });
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Unable to load users"));
     } finally {
       setLoading(false);
     }
@@ -110,7 +143,7 @@ export default function AdminUsersPage() {
   }, [search, role, page]);
 
   // Change user role
-  const handleRoleChange = async (user) => {
+  const handleRoleChange = async (user: AdminUser): Promise<void> => {
     const newRole = user.role === "admin" ? "user" : "admin";
 
     const confirmed = window.confirm(
@@ -140,7 +173,7 @@ export default function AdminUsersPage() {
         }
       );
 
-      const data = await response.json();
+      const data = (await response.json()) as AdminUsersResponse;
 
       if (!response.ok) {
         throw new Error(data.message || "Failed to update user role");
@@ -149,14 +182,14 @@ export default function AdminUsersPage() {
       setSuccess(data.message || "User role updated successfully");
 
       await loadUsers();
-    } catch (err) {
-      setError(err.message || "Failed to update user role");
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Failed to update user role"));
     } finally {
       setUpdatingId(null);
     }
   };
 
-  const formatDate = (date) => {
+  const formatDate = (date?: string | Date | null): string => {
     if (!date) return "N/A";
 
     return new Date(date).toLocaleDateString("en-IN", {
@@ -166,12 +199,12 @@ export default function AdminUsersPage() {
     });
   };
 
-  const handleSearchChange = (value) => {
+  const handleSearchChange = (value: string): void => {
     setSearch(value);
     setPage(1);
   };
 
-  const handleRoleFilter = (value) => {
+  const handleRoleFilter = (value: string): void => {
     setRole(value);
     setPage(1);
   };
@@ -266,7 +299,7 @@ export default function AdminUsersPage() {
               <input
                 type="text"
                 value={search}
-                onChange={(e) => handleSearchChange(e.target.value)}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => handleSearchChange(e.target.value)}
                 placeholder="Search by name or email..."
                 className="w-full border border-gray-200 rounded-xl py-3 pl-11 pr-4 outline-none focus:ring-2 focus:ring-orange-200 focus:border-[#D97757]"
               />
@@ -274,7 +307,7 @@ export default function AdminUsersPage() {
 
             <select
               value={role}
-              onChange={(e) => handleRoleFilter(e.target.value)}
+              onChange={(e: ChangeEvent<HTMLSelectElement>) => handleRoleFilter(e.target.value)}
               className="w-full border border-gray-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-orange-200"
             >
               <option value="ALL">All Roles</option>

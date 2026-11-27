@@ -4,23 +4,45 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
+import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
 import { Api } from "@/lib/api";
 import { Auth } from "@/lib/auth";
 
+interface RegisterMessage {
+    text: string;
+    type: "" | "success" | "error";
+}
+
+interface RegisterData {
+    name: string;
+    email: string;
+    phone: string;
+    password: string;
+}
+
+interface RegisteredUser {
+    role?: string;
+}
+
+interface RegisterResponse {
+    token: string;
+    user: RegisteredUser;
+}
+
 const Register = () => {
     const router = useRouter();
 
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState<boolean>(false);
 
-    const [message, setMessage] = useState({
+    const [message, setMessage] = useState<RegisterMessage>({
         text: "",
         type: "",
     });
 
     /** @param {import("react").FormEvent<HTMLFormElement>} e */
-    const handleRegister = async (e) => {
+    const handleRegister = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
 
         setMessage({
@@ -31,7 +53,7 @@ const Register = () => {
         const form = e.currentTarget;
         const formData = new FormData(form);
 
-        const data = {
+        const data: RegisterData = {
             name: String(formData.get("name") || "").trim(),
             email: String(formData.get("email") || "").trim(),
             phone: String(formData.get("phone") || "").trim(),
@@ -42,7 +64,7 @@ const Register = () => {
             setLoading(true);
 
             // Connect to backend
-            const { token, user } = await Api.register(data);
+            const { token, user } = (await Api.register(data)) as RegisterResponse;
 
             // Save authentication session
             Auth.setSession(token, user);
@@ -61,7 +83,7 @@ const Register = () => {
                 router.push("/pages/dashboardpage");
             }
 
-        } catch (error) {
+        } catch (error: unknown) {
             setMessage({
                 text: error instanceof Error
                     ? error.message

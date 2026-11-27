@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -18,20 +19,54 @@ import {
 
 import { Api } from "@/lib/api";
 
+// ================= TYPES =================
+
+interface Item {
+    _id: string;
+    title: string;
+    type: "LOST" | "FOUND";
+    status?: "ACTIVE" | "CLAIMED" | "RECOVERED";
+    imageUrl?: string;
+    category?: string;
+    brand?: string;
+    description?: string;
+    location?: string;
+    date?: string;
+    createdAt?: string;
+}
+
+interface Pagination {
+    totalItems: number;
+    currentPage: number;
+    totalPages: number;
+    pageSize: number;
+    hasMore: boolean;
+}
+
+type ItemStatus = "ACTIVE" | "CLAIMED" | "RECOVERED";
+
+interface TypeFilter {
+    label: string;
+    value: string;
+}
+
+// ================= COMPONENT =================
+
 export default function BrowseAll() {
-    const [items, setItems] = useState([]);
-    const [categories, setCategories] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
+    const [items, setItems] = useState<Item[]>([]);
+    const [categories, setCategories] = useState<string[]>([]);
+    const [loading, setLoading] = useState<boolean>(true);
+    const [error, setError] = useState<string>("");
 
-    const [searchInput, setSearchInput] = useState("");
-    const [search, setSearch] = useState("");
-    const [activeType, setActiveType] = useState("ALL");
-    const [activeStatus, setActiveStatus] = useState("ACTIVE");
-    const [category, setCategory] = useState("ALL");
+    const [searchInput, setSearchInput] = useState<string>("");
+    const [search, setSearch] = useState<string>("");
+    const [activeType, setActiveType] = useState<string>("ALL");
+    const [activeStatus, setActiveStatus] = useState<string>("ACTIVE");
+    const [category, setCategory] = useState<string>("ALL");
 
-    const [page, setPage] = useState(1);
-    const [pagination, setPagination] = useState({
+    const [page, setPage] = useState<number>(1);
+
+    const [pagination, setPagination] = useState<Pagination>({
         totalItems: 0,
         currentPage: 1,
         totalPages: 0,
@@ -49,7 +84,9 @@ export default function BrowseAll() {
         return () => clearTimeout(timer);
     }, [searchInput]);
 
-    const loadItems = async () => {
+    // ================= LOAD ITEMS =================
+
+    const loadItems = async (): Promise<void> => {
         try {
             setLoading(true);
             setError("");
@@ -64,6 +101,7 @@ export default function BrowseAll() {
             });
 
             setItems(response.items || []);
+
             setPagination(
                 response.pagination || {
                     totalItems: 0,
@@ -75,8 +113,13 @@ export default function BrowseAll() {
             );
 
             setCategories(response.categories || []);
-        } catch (err) {
-            setError(err.message || "Failed to load items");
+        } catch (err: unknown) {
+            const message =
+                err instanceof Error
+                    ? err.message
+                    : "Failed to load items";
+
+            setError(message);
             setItems([]);
         } finally {
             setLoading(false);
@@ -87,7 +130,11 @@ export default function BrowseAll() {
         loadItems();
     }, [search, activeType, activeStatus, category, page]);
 
-    const formatDate = (date) => {
+    // ================= DATE FORMAT =================
+
+    const formatDate = (
+        date: string | null | undefined
+    ): string => {
         if (!date) return "Date not specified";
 
         return new Date(date).toLocaleDateString("en-IN", {
@@ -96,6 +143,8 @@ export default function BrowseAll() {
             year: "numeric",
         });
     };
+
+    // ================= RESET FILTERS =================
 
     const resetFilters = () => {
         setSearchInput("");
@@ -106,21 +155,28 @@ export default function BrowseAll() {
         setPage(1);
     };
 
-    const typeFilters = [
+    // ================= FILTER OPTIONS =================
+
+    const typeFilters: TypeFilter[] = [
         { label: "All Items", value: "ALL" },
         { label: "Lost Items", value: "LOST" },
         { label: "Found Items", value: "FOUND" },
     ];
 
-    const statusStyles = {
+    // ================= STATUS STYLES =================
+
+    const statusStyles: Record<ItemStatus, string> = {
         ACTIVE: "bg-green-100 text-green-700",
         CLAIMED: "bg-amber-100 text-amber-700",
         RECOVERED: "bg-blue-100 text-blue-700",
     };
 
+    // ================= UI =================
+
     return (
         <main className="min-h-screen bg-[#F7F3EB] px-4 py-8 text-[#263238] sm:px-8 lg:px-12">
             <div className="mx-auto max-w-7xl">
+
                 {/* Page Heading */}
                 <div className="mb-9 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
                     <div>
@@ -157,6 +213,7 @@ export default function BrowseAll() {
 
                 {/* Search and Filters */}
                 <section className="mb-7 rounded-2xl border border-[#E8E0D4] bg-white/80 p-5 sm:p-6">
+
                     <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-center">
                         <div className="relative w-full flex-1">
                             <Search
@@ -180,6 +237,7 @@ export default function BrowseAll() {
                     </div>
 
                     <div className="flex flex-col gap-5 border-t border-[#EEE9E0] pt-5 lg:flex-row lg:items-end lg:justify-between">
+
                         <div>
                             <p className="mb-3 text-xs font-semibold text-[#73766F]">
                                 Item type
@@ -206,8 +264,10 @@ export default function BrowseAll() {
                         </div>
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+
                             <label className="text-xs font-semibold text-[#73766F]">
                                 Status
+
                                 <select
                                     value={activeStatus}
                                     onChange={(e) => {
@@ -225,6 +285,7 @@ export default function BrowseAll() {
 
                             <label className="text-xs font-semibold text-[#73766F]">
                                 Category
+
                                 <select
                                     value={category}
                                     onChange={(e) => {
@@ -234,8 +295,12 @@ export default function BrowseAll() {
                                     className="mt-2 block w-full min-w-40 rounded-full border border-[#E8E0D4] bg-[#FAF8F3] px-4 py-2.5 text-xs font-medium text-[#263238] outline-none focus:border-[#B78636]"
                                 >
                                     <option value="ALL">All categories</option>
+
                                     {categories.map((itemCategory) => (
-                                        <option key={itemCategory} value={itemCategory}>
+                                        <option
+                                            key={itemCategory}
+                                            value={itemCategory}
+                                        >
                                             {itemCategory}
                                         </option>
                                     ))}
@@ -274,7 +339,9 @@ export default function BrowseAll() {
                         className="mb-6 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
                     >
                         <AlertCircle size={19} className="mt-0.5 shrink-0" />
+
                         <span>{error}</span>
+
                         <button
                             onClick={loadItems}
                             className="ml-auto shrink-0 font-semibold underline"
@@ -291,6 +358,7 @@ export default function BrowseAll() {
                             size={32}
                             className="mx-auto mb-4 animate-spin text-[#B78636]"
                         />
+
                         <p className="text-sm text-[#73766F]">
                             Loading campus reports...
                         </p>
@@ -326,6 +394,7 @@ export default function BrowseAll() {
                 {/* Items Grid */}
                 {!loading && items.length > 0 && (
                     <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+
                         {items.map((item) => {
                             const isLost = item.type === "LOST";
 
@@ -362,7 +431,7 @@ export default function BrowseAll() {
 
                                         <span
                                             className={`absolute right-4 top-4 rounded-full px-3 py-1.5 text-[10px] font-semibold ${
-                                                statusStyles[item.status] ||
+                                                statusStyles[item.status || "ACTIVE"] ||
                                                 "bg-gray-100 text-gray-600"
                                             }`}
                                         >
@@ -389,11 +458,13 @@ export default function BrowseAll() {
                                         )}
 
                                         <div className="space-y-2 border-t border-[#EEE9E0] pt-4">
+
                                             <p className="flex items-center gap-2 text-xs text-[#73766F]">
                                                 <MapPin
                                                     size={15}
                                                     className="shrink-0 text-[#B78636]"
                                                 />
+
                                                 <span className="truncate">
                                                     {item.location || "Location not specified"}
                                                 </span>
@@ -404,6 +475,7 @@ export default function BrowseAll() {
                                                     size={15}
                                                     className="shrink-0 text-[#B78636]"
                                                 />
+
                                                 {formatDate(item.date || item.createdAt)}
                                             </p>
                                         </div>
@@ -427,8 +499,11 @@ export default function BrowseAll() {
                 {/* Pagination */}
                 {!loading && pagination.totalPages > 1 && (
                     <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
+
                         <button
-                            onClick={() => setPage((current) => Math.max(1, current - 1))}
+                            onClick={() =>
+                                setPage((current) => Math.max(1, current - 1))
+                            }
                             disabled={page <= 1}
                             className="inline-flex items-center gap-2 rounded-full border border-[#E8E0D4] bg-white px-5 py-2.5 text-xs font-semibold text-[#59636A] transition hover:bg-[#F7F3EB] disabled:cursor-not-allowed disabled:opacity-40"
                         >
@@ -441,7 +516,9 @@ export default function BrowseAll() {
                         </span>
 
                         <button
-                            onClick={() => setPage((current) => current + 1)}
+                            onClick={() =>
+                                setPage((current) => current + 1)
+                            }
                             disabled={!pagination.hasMore}
                             className="inline-flex items-center gap-2 rounded-full border border-[#E8E0D4] bg-white px-5 py-2.5 text-xs font-semibold text-[#59636A] transition hover:bg-[#F7F3EB] disabled:cursor-not-allowed disabled:opacity-40"
                         >
@@ -454,6 +531,7 @@ export default function BrowseAll() {
                 <p className="mt-10 text-center font-space-mono text-[10px] uppercase tracking-widest text-[#A3A196]">
                     FoundIt Campus Registry · Browse Items
                 </p>
+
             </div>
         </main>
     );

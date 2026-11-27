@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -19,8 +20,74 @@ import {
     LogOut,
     Loader2,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
 import { Auth } from "@/lib/auth";
+
+
+interface DashboardStatistics {
+    totalUsers?: number;
+    totalItems?: number;
+    activeItems?: number;
+    recoveredItems?: number;
+    totalClaims?: number;
+    pendingClaims?: number;
+    totalLostItems?: number;
+    totalFoundItems?: number;
+    approvedClaims?: number;
+    rejectedClaims?: number;
+}
+
+interface DashboardUser {
+    name?: string;
+}
+
+interface RecentDashboardItem {
+    _id: string;
+    title?: string;
+    type?: string;
+    status?: string;
+    createdAt?: string;
+    reportedBy?: DashboardUser | null;
+}
+
+interface RecentDashboardClaim {
+    _id: string;
+    status?: string;
+    createdAt?: string;
+    item?: { title?: string } | null;
+    claimant?: DashboardUser | null;
+}
+
+interface DashboardData {
+    statistics?: DashboardStatistics;
+    recentItems?: RecentDashboardItem[];
+    recentClaims?: RecentDashboardClaim[];
+}
+
+interface StatCard {
+    title: string;
+    value?: number;
+    icon: LucideIcon;
+    color: string;
+}
+
+interface SummaryProps {
+    label: string;
+    value?: number;
+    color: string;
+}
+
+interface EmptyProps {
+    message: string;
+}
+
+interface AdminLinkProps {
+    title: string;
+    description: string;
+    href: string;
+    icon: ReactNode;
+}
 
 const API_URL =
     process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
@@ -28,10 +95,10 @@ const API_URL =
 export default function AdminDashboard() {
     const router = useRouter();
 
-    const [dashboard, setDashboard] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
-    const [authorized, setAuthorized] = useState(false);
+    const [dashboard, setDashboard] = useState<DashboardData | null>(null);
+    const [loading, setLoading] = useState<boolean>(true);
+    const [error, setError] = useState<string>("");
+    const [authorized, setAuthorized] = useState<boolean>(false);
 
     const loadDashboard = async () => {
         try {
@@ -63,7 +130,7 @@ export default function AdminDashboard() {
                 }
             );
 
-            const data = await response.json();
+            const data = (await response.json()) as DashboardData & { message?: string };
 
             if (!response.ok) {
                 throw new Error(
@@ -72,8 +139,8 @@ export default function AdminDashboard() {
             }
 
             setDashboard(data);
-        } catch (err) {
-            setError(err.message || "Something went wrong");
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : "Something went wrong");
         } finally {
             setLoading(false);
         }
@@ -88,7 +155,7 @@ export default function AdminDashboard() {
         router.replace("/pages/loginpage");
     };
 
-    const formatDate = (date) => {
+    const formatDate = (date: string | undefined) => {
         if (!date) return "N/A";
 
         return new Date(date).toLocaleDateString("en-IN", {
@@ -100,7 +167,7 @@ export default function AdminDashboard() {
 
     const stats = dashboard?.statistics;
 
-    const statCards = [
+    const statCards: StatCard[] = [
         {
             title: "Total Users",
             value: stats?.totalUsers,
@@ -417,7 +484,7 @@ export default function AdminDashboard() {
     );
 }
 
-function Summary({ label, value, color }) {
+function Summary({ label, value, color }: SummaryProps) {
     return (
         <div className="bg-gray-50 rounded-xl p-5">
             <p className="text-sm text-gray-500">{label}</p>
@@ -428,7 +495,7 @@ function Summary({ label, value, color }) {
     );
 }
 
-function Empty({ message }) {
+function Empty({ message }: EmptyProps) {
     return (
         <div className="text-center py-10 text-sm text-gray-500">
             {message}
@@ -436,7 +503,7 @@ function Empty({ message }) {
     );
 }
 
-function AdminLink({ title, description, href, icon }) {
+function AdminLink({ title, description, href, icon }: AdminLinkProps) {
     return (
         <Link
             href={href}

@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -27,40 +28,113 @@ import {
 import { Api } from "@/lib/api";
 import { Auth } from "@/lib/auth";
 
+type ItemStatus = "ACTIVE" | "CLAIMED" | "RECOVERED";
+type ItemType = "LOST" | "FOUND";
+type ClaimStatus = "PENDING" | "APPROVED" | "REJECTED";
+
+interface Person {
+    _id?: string;
+    id?: string;
+    name?: string;
+    email?: string;
+    phone?: string;
+    role?: string;
+}
+
+interface Item {
+    _id: string;
+    title: string;
+    type: ItemType;
+    status: ItemStatus;
+    imageUrl?: string;
+    description?: string;
+    category?: string;
+    brand?: string;
+    color?: string;
+    location?: string;
+    date?: string;
+    createdAt?: string;
+    reportedBy?: Person | string;
+}
+
+interface Claim {
+    _id: string;
+    item?: string | { _id?: string };
+    claimant?: Person;
+    status: ClaimStatus | string;
+    description?: string;
+}
+
+interface PotentialMatch {
+    _id: string;
+    title?: string;
+    type: ItemType;
+    imageUrl?: string;
+    category?: string;
+    brand?: string;
+    color?: string;
+    matchScore?: number;
+    matchReasons?: string[];
+}
+
+interface ItemDetailsResponse {
+    item: Item;
+}
+
+interface ClaimsResponse {
+    claims?: Claim[];
+    receivedClaims?: Claim[];
+}
+
+interface MatchesResponse {
+    matches?: PotentialMatch[];
+}
+
+interface ActionResponse {
+    message?: string;
+    item?: Item;
+}
+
+interface DetailProps {
+    icon: ReactNode;
+    label: string;
+    value?: string | number | null;
+}
+
 export default function ItemDetails() {
-    const { id } = useParams();
+    const { id } = useParams<{ id: string }>();
     const router = useRouter();
 
-    const [item, setItem] = useState(null);
-    const [currentUser, setCurrentUser] = useState(null);
-    const [claims, setClaims] = useState([]);
-    const [matches, setMatches] = useState([]);
-    const [matchesLoading, setMatchesLoading] = useState(false);
-    const [matchesError, setMatchesError] = useState("");
+    const [item, setItem] = useState<Item | null>(null);
+    const [currentUser, setCurrentUser] = useState<Person | null>(null);
+    const [claims, setClaims] = useState<Claim[]>([]);
+    const [matches, setMatches] = useState<PotentialMatch[]>([]);
+    const [matchesLoading, setMatchesLoading] = useState<boolean>(false);
+    const [matchesError, setMatchesError] = useState<string>("");
 
-    const [claimDescription, setClaimDescription] = useState("");
-    const [foundMessage, setFoundMessage] = useState("");
-    const [foundNotificationSent, setFoundNotificationSent] = useState(false);
-    const [sendingFoundNotification, setSendingFoundNotification] = useState(false);
-    const [loading, setLoading] = useState(true);
-    const [submitting, setSubmitting] = useState(false);
-    const [updatingClaim, setUpdatingClaim] = useState(null);
-    const [recovering, setRecovering] = useState(false);
+    const [claimDescription, setClaimDescription] = useState<string>("");
+    const [foundMessage, setFoundMessage] = useState<string>("");
+    const [foundNotificationSent, setFoundNotificationSent] = useState<boolean>(false);
+    const [sendingFoundNotification, setSendingFoundNotification] = useState<boolean>(false);
+    const [loading, setLoading] = useState<boolean>(true);
+    const [submitting, setSubmitting] = useState<boolean>(false);
+    const [updatingClaim, setUpdatingClaim] = useState<string | null>(null);
+    const [recovering, setRecovering] = useState<boolean>(false);
 
-    const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
-    const [authRequired, setAuthRequired] = useState(false);
+    const [error, setError] = useState<string>("");
+    const [success, setSuccess] = useState<string>("");
+    const [authRequired, setAuthRequired] = useState<boolean>(false);
 
-    const loadPotentialMatches = async (itemId) => {
+    const loadPotentialMatches = async (itemId: string) => {
         try {
             setMatchesLoading(true);
             setMatchesError("");
 
-            const response = await Api.getPotentialMatches(itemId);
+            const response = (await Api.getPotentialMatches(itemId)) as MatchesResponse;
             setMatches(response.matches || []);
-        } catch (err) {
+        } catch (err: unknown) {
             setMatches([]);
-            setMatchesError(err.message || "Unable to load potential matches");
+            setMatchesError(err instanceof Error ? err.message : "Unable to load potential matches");
         } finally {
             setMatchesLoading(false);
         }
@@ -83,7 +157,7 @@ export default function ItemDetails() {
             const user = Auth.getUser();
             setCurrentUser(user);
 
-            const response = await Api.getItemById(id);
+            const response = (await Api.getItemById(id)) as ItemDetailsResponse;
             const itemData = response.item;
 
             setItem(itemData);
@@ -97,7 +171,9 @@ export default function ItemDetails() {
             }
 
             const uploaderId =
-                itemData.reportedBy?._id || itemData.reportedBy;
+                typeof itemData.reportedBy === "object" && itemData.reportedBy !== null
+                    ? itemData.reportedBy._id
+                    : itemData.reportedBy;
 
             const currentUserId = user?._id || user?.id;
 
@@ -107,7 +183,7 @@ export default function ItemDetails() {
                 String(currentUserId) === String(uploaderId)
             ) {
                 try {
-                    const claimsResponse = await Api.getReceivedClaims();
+                    const claimsResponse = (await Api.getReceivedClaims()) as ClaimsResponse;
 
                     const receivedClaims =
                         claimsResponse.claims ||
@@ -117,19 +193,21 @@ export default function ItemDetails() {
                     const itemClaims = receivedClaims.filter(
                         (claim) =>
                             String(
-                                claim.item?._id || claim.item
+                                typeof claim.item === "object" && claim.item !== null
+                                    ? claim.item._id
+                                    : claim.item
                             ) === String(id)
                     );
 
                     setClaims(itemClaims);
-                } catch (claimError) {
+                } catch (claimError: unknown) {
                     console.error("Claims loading error:", claimError);
                 }
             } else {
                 setClaims([]);
             }
-        } catch (err) {
-            setError(err.message || "Unable to load item details");
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : "Unable to load item details");
         } finally {
             setLoading(false);
         }
@@ -141,9 +219,15 @@ export default function ItemDetails() {
         }
     }, [id]);
 
-    const uploader = item?.reportedBy;
+    const uploader =
+        typeof item?.reportedBy === "object" && item.reportedBy !== null
+            ? item.reportedBy
+            : undefined;
 
-    const uploaderId = uploader?._id || uploader;
+    const uploaderId =
+        typeof item?.reportedBy === "string"
+            ? item.reportedBy
+            : uploader?._id;
 
     const currentUserId = currentUser?._id || currentUser?.id;
 
@@ -156,7 +240,7 @@ export default function ItemDetails() {
 
     const canManage = isOwner || isAdmin;
 
-    const handleClaimSubmit = async (e) => {
+    const handleClaimSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
 
         if (!claimDescription.trim()) {
@@ -169,25 +253,25 @@ export default function ItemDetails() {
             setError("");
             setSuccess("");
 
-            const response = await Api.createClaim(
+            const response = (await Api.createClaim(
                 id,
                 claimDescription.trim()
-            );
+            )) as ActionResponse;
 
             setSuccess(
                 response.message || "Your claim was submitted successfully!"
             );
 
             setClaimDescription("");
-        } catch (err) {
-            setError(err.message || "Failed to submit claim");
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : "Failed to submit claim");
         } finally {
             setSubmitting(false);
         }
     };
 
 
-    const handleFoundNotificationSubmit = async (e) => {
+    const handleFoundNotificationSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
 
         if (!foundMessage.trim()) {
@@ -200,10 +284,10 @@ export default function ItemDetails() {
             setError("");
             setSuccess("");
 
-            const response = await Api.createFoundNotification(
+            const response = (await Api.createFoundNotification(
                 id,
                 foundMessage.trim()
-            );
+            )) as ActionResponse;
 
             setSuccess(
                 response.message || "The owner has been notified successfully!"
@@ -211,8 +295,8 @@ export default function ItemDetails() {
 
             setFoundMessage("");
             setFoundNotificationSent(true);
-        } catch (err) {
-            setError(err.message || "Failed to notify the owner");
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : "Failed to notify the owner");
         } finally {
             setSendingFoundNotification(false);
         }
@@ -231,28 +315,30 @@ export default function ItemDetails() {
             setError("");
             setSuccess("");
 
-            const response = await Api.markItemRecovered(id);
+            const response = (await Api.markItemRecovered(id)) as ActionResponse;
 
-            setItem(response.item);
+            if (response.item) {
+                setItem(response.item);
+            }
 
             setSuccess("Item marked as recovered successfully!");
-        } catch (err) {
-            setError(err.message || "Failed to update item");
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : "Failed to update item");
         } finally {
             setRecovering(false);
         }
     };
 
-    const handleClaimStatus = async (claimId, status) => {
+    const handleClaimStatus = async (claimId: string, status: ClaimStatus) => {
         try {
             setUpdatingClaim(claimId);
             setError("");
             setSuccess("");
 
-            const response = await Api.updateClaimStatus(
+            const response = (await Api.updateClaimStatus(
                 claimId,
                 status
-            );
+            )) as ActionResponse;
 
             setSuccess(
                 response.message ||
@@ -260,14 +346,14 @@ export default function ItemDetails() {
             );
 
             await loadItemDetails();
-        } catch (err) {
-            setError(err.message || "Failed to update claim");
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : "Failed to update claim");
         } finally {
             setUpdatingClaim(null);
         }
     };
 
-    const formatDate = (date) => {
+    const formatDate = (date: string | undefined | null): string => {
         if (!date) return "Not specified";
 
         return new Date(date).toLocaleDateString("en-IN", {
@@ -277,7 +363,7 @@ export default function ItemDetails() {
         });
     };
 
-    const statusStyle = {
+    const statusStyle: Record<ItemStatus, string> = {
         ACTIVE: "bg-green-100 text-green-700",
         CLAIMED: "bg-amber-100 text-amber-700",
         RECOVERED: "bg-blue-100 text-blue-700",
@@ -953,7 +1039,7 @@ export default function ItemDetails() {
 }
 
 // Reusable item detail component
-function Detail({ icon, label, value }) {
+function Detail({ icon, label, value }: DetailProps) {
     return (
         <div className="flex items-start gap-3">
             <div className="text-indigo-600 mt-0.5">

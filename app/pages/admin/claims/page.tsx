@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import {
   Search,
@@ -14,23 +14,75 @@ import {
   XCircle,
   ArrowLeft,
   ExternalLink,
+  type LucideIcon,
 } from "lucide-react";
 import { Auth } from "@/lib/auth";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
+type ClaimStatus = "PENDING" | "APPROVED" | "REJECTED" | string;
+
+interface ClaimItem {
+  _id?: string;
+  title?: string;
+  type?: string;
+}
+
+interface Claimant {
+  name?: string;
+  email?: string;
+  phone?: string;
+}
+
+interface AdminClaim {
+  _id: string;
+  status: ClaimStatus;
+  description?: string;
+  createdAt?: string | Date;
+  item?: ClaimItem | null;
+  claimant?: Claimant | null;
+}
+
+interface ClaimsPagination {
+  totalClaims: number;
+  totalPages: number;
+  currentPage: number;
+}
+
+interface ClaimsResponse {
+  claims?: AdminClaim[];
+  pagination?: Partial<ClaimsPagination>;
+  message?: string;
+}
+
+interface ClaimStat {
+  label: string;
+  value: number;
+  icon: LucideIcon;
+}
+
+interface StatusIconProps {
+  value: ClaimStatus;
+}
+
+const DEFAULT_PAGINATION: ClaimsPagination = {
+  totalClaims: 0,
+  totalPages: 1,
+  currentPage: 1,
+};
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}
+
 export default function AdminClaimsPage() {
-  const [claims, setClaims] = useState([]);
+  const [claims, setClaims] = useState<AdminClaim[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("ALL");
   const [page, setPage] = useState(1);
-  const [pagination, setPagination] = useState({
-    totalClaims: 0,
-    totalPages: 1,
-    currentPage: 1,
-  });
+  const [pagination, setPagination] = useState<ClaimsPagination>(DEFAULT_PAGINATION);
 
   const fetchClaims = useCallback(async () => {
     try {
@@ -60,22 +112,19 @@ export default function AdminClaimsPage() {
         }
       );
 
-      const data = await response.json();
+      const data = (await response.json()) as ClaimsResponse;
 
       if (!response.ok) {
         throw new Error(data.message || "Failed to load claims.");
       }
 
       setClaims(data.claims || []);
-      setPagination(
-        data.pagination || {
-          totalClaims: 0,
-          totalPages: 1,
-          currentPage: 1,
-        }
-      );
-    } catch (err) {
-      setError(err.message || "Something went wrong.");
+      setPagination({
+        ...DEFAULT_PAGINATION,
+        ...data.pagination,
+      });
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Something went wrong."));
     } finally {
       setLoading(false);
     }
@@ -89,17 +138,17 @@ export default function AdminClaimsPage() {
     return () => clearTimeout(timer);
   }, [fetchClaims]);
 
-  const handleSearch = (value) => {
+  const handleSearch = (value: string) => {
     setSearch(value);
     setPage(1);
   };
 
-  const handleStatusChange = (value) => {
+  const handleStatusChange = (value: string) => {
     setStatus(value);
     setPage(1);
   };
 
-  const statusStyle = (value) => {
+  const statusStyle = (value: ClaimStatus): string => {
     switch (value) {
       case "APPROVED":
         return "bg-green-100 text-green-700";
@@ -110,7 +159,7 @@ export default function AdminClaimsPage() {
     }
   };
 
-  const StatusIcon = ({ value }) => {
+  const StatusIcon = ({ value }: StatusIconProps) => {
     if (value === "APPROVED") {
       return <CheckCircle size={14} />;
     }
@@ -122,7 +171,7 @@ export default function AdminClaimsPage() {
     return <Clock size={14} />;
   };
 
-  const stats = [
+  const stats: ClaimStat[] = [
     {
       label: "Total Claims",
       value: pagination.totalClaims,
@@ -223,7 +272,7 @@ export default function AdminClaimsPage() {
               <input
                 type="text"
                 value={search}
-                onChange={(e) => handleSearch(e.target.value)}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => handleSearch(e.target.value)}
                 placeholder="Search item title, claimant name or email..."
                 className="w-full rounded-xl border border-[#E6DED2] bg-[#FCFAF6] py-3 pl-11 pr-4 text-sm outline-none transition focus:border-[#D97757]"
               />
@@ -231,7 +280,7 @@ export default function AdminClaimsPage() {
 
             <select
               value={status}
-              onChange={(e) => handleStatusChange(e.target.value)}
+              onChange={(e: ChangeEvent<HTMLSelectElement>) => handleStatusChange(e.target.value)}
               className="rounded-xl border border-[#E6DED2] bg-[#FCFAF6] px-4 py-3 text-sm outline-none focus:border-[#D97757]"
             >
               <option value="ALL">All Claims</option>

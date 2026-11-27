@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -21,19 +21,55 @@ import { Auth } from "@/lib/auth";
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
+
+type ActivityTargetType = "USER" | "ITEM" | "CLAIM" | "SYSTEM" | string;
+
+interface ActivityLogAdmin {
+  name?: string;
+  email?: string;
+}
+
+interface ActivityLog {
+  _id: string;
+  action?: string;
+  targetType: ActivityTargetType;
+  description?: string;
+  createdAt?: string | Date | null;
+  admin?: ActivityLogAdmin | null;
+}
+
+interface ActivityLogsPagination {
+  totalLogs: number;
+  currentPage: number;
+  totalPages: number;
+}
+
+interface ActivityLogsResponse {
+  logs?: ActivityLog[];
+  pagination?: Partial<ActivityLogsPagination>;
+  message?: string;
+}
+
+const DEFAULT_ACTIVITY_PAGINATION: ActivityLogsPagination = {
+  totalLogs: 0,
+  currentPage: 1,
+  totalPages: 1,
+};
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}
+
+
 export default function AdminActivityLogsPage() {
-  const [logs, setLogs] = useState([]);
+  const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [targetType, setTargetType] = useState("ALL");
   const [page, setPage] = useState(1);
 
-  const [pagination, setPagination] = useState({
-    totalLogs: 0,
-    currentPage: 1,
-    totalPages: 1,
-  });
+  const [pagination, setPagination] = useState<ActivityLogsPagination>(DEFAULT_ACTIVITY_PAGINATION);
 
   const fetchLogs = useCallback(async () => {
     try {
@@ -64,22 +100,19 @@ export default function AdminActivityLogsPage() {
         }
       );
 
-      const data = await response.json();
+      const data = (await response.json()) as ActivityLogsResponse;
 
       if (!response.ok) {
         throw new Error(data.message || "Failed to load activity logs.");
       }
 
       setLogs(data.logs || []);
-      setPagination(
-        data.pagination || {
-          totalLogs: 0,
-          currentPage: 1,
-          totalPages: 1,
-        }
-      );
-    } catch (err) {
-      setError(err.message || "Something went wrong.");
+      setPagination({
+        ...DEFAULT_ACTIVITY_PAGINATION,
+        ...data.pagination,
+      });
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Something went wrong."));
     } finally {
       setLoading(false);
     }
@@ -90,7 +123,7 @@ export default function AdminActivityLogsPage() {
     return () => clearTimeout(timer);
   }, [fetchLogs]);
 
-  const getActionIcon = (type) => {
+  const getActionIcon = (type: ActivityTargetType) => {
     switch (type) {
       case "USER":
         return <User size={19} />;
@@ -103,7 +136,7 @@ export default function AdminActivityLogsPage() {
     }
   };
 
-  const getTypeStyle = (type) => {
+  const getTypeStyle = (type: ActivityTargetType): string => {
     switch (type) {
       case "USER":
         return "bg-blue-100 text-blue-700";
@@ -189,7 +222,7 @@ export default function AdminActivityLogsPage() {
               <input
                 type="text"
                 value={search}
-                onChange={(e) => {
+                onChange={(e: ChangeEvent<HTMLInputElement>) => {
                   setSearch(e.target.value);
                   setPage(1);
                 }}
@@ -200,7 +233,7 @@ export default function AdminActivityLogsPage() {
 
             <select
               value={targetType}
-              onChange={(e) => {
+              onChange={(e: ChangeEvent<HTMLSelectElement>) => {
                 setTargetType(e.target.value);
                 setPage(1);
               }}

@@ -5,20 +5,58 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Api } from "@/lib/api";
 
-export default function DashboardPage() {
-  const [dashboardData, setDashboardData] = useState({
-    stats: {
-      lost: 0,
-      found: 0,
-      recovered: 0,
-      pendingClaims: 0,
-    },
-    recent: [],
-    byCategory: [],
-  });
+interface DashboardStats {
+  lost: number;
+  found: number;
+  recovered: number;
+  pendingClaims: number;
+}
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+interface RecentItem {
+  _id: string;
+  title: string;
+  type: "LOST" | "FOUND";
+  category?: string;
+  createdAt?: string;
+}
+
+interface CategoryItem {
+  category: string;
+  count: number;
+}
+
+interface DashboardData {
+  stats: DashboardStats;
+  recent: RecentItem[];
+  byCategory: CategoryItem[];
+}
+
+interface Stat {
+  label: string;
+  value: number;
+  icon: string;
+  color: string;
+  background: string;
+  note: string;
+}
+
+const initialDashboardData: DashboardData = {
+  stats: {
+    lost: 0,
+    found: 0,
+    recovered: 0,
+    pendingClaims: 0,
+  },
+  recent: [],
+  byCategory: [],
+};
+
+export default function DashboardPage() {
+  const [dashboardData, setDashboardData] =
+    useState<DashboardData>(initialDashboardData);
+
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string>("");
 
   // Load dashboard data from MongoDB
   useEffect(() => {
@@ -29,9 +67,8 @@ export default function DashboardPage() {
 
         const data = await Api.getMyDashboard();
 
-        setDashboardData(data);
-
-      } catch (err) {
+        setDashboardData(data as DashboardData);
+      } catch (err: unknown) {
         setError(
           err instanceof Error
             ? err.message
@@ -45,7 +82,7 @@ export default function DashboardPage() {
     loadDashboard();
   }, []);
 
-  const stats = [
+  const stats: Stat[] = [
     {
       label: "My Lost Items",
       value: dashboardData.stats.lost,
@@ -85,7 +122,7 @@ export default function DashboardPage() {
     ...dashboardData.byCategory.map((item) => item.count)
   );
 
-  function formatDate(date) {
+  function formatDate(date: string | undefined | null): string {
     if (!date) return "Date unavailable";
 
     return new Date(date).toLocaleDateString("en-IN", {
@@ -97,12 +134,10 @@ export default function DashboardPage() {
 
   return (
     <main className="min-h-screen bg-[#F7F3EB] px-4 py-8 text-[#263238] sm:px-8 lg:px-12">
-
       <div className="mx-auto max-w-7xl">
 
         {/* Page heading */}
         <div className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
-
           <div>
             <p className="mb-2 font-space-mono text-xs uppercase tracking-[0.2em] text-[#B78636]">
               Your registry
@@ -157,7 +192,6 @@ export default function DashboardPage() {
 
         {/* Statistics */}
         <section className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-
           {stats.map((stat) => (
             <div
               key={stat.label}
@@ -195,7 +229,6 @@ export default function DashboardPage() {
               </p>
             </div>
           ))}
-
         </section>
 
         {/* Main dashboard content */}
@@ -203,7 +236,6 @@ export default function DashboardPage() {
 
           {/* Recent reports */}
           <div className="rounded-2xl border border-[#E8E0D4] bg-white/80 p-5 sm:p-7 lg:col-span-3">
-
             <div className="mb-6 flex items-center justify-between gap-3">
               <div>
                 <p className="mb-1 font-space-mono text-[10px] uppercase tracking-[0.18em] text-[#B78636]">
@@ -224,7 +256,6 @@ export default function DashboardPage() {
             </div>
 
             <div className="space-y-3">
-
               {!loading && dashboardData.recent.length === 0 && (
                 <div className="rounded-xl border border-dashed border-[#DDD5C8] p-8 text-center">
                   <p className="text-sm font-semibold text-[#263238]">
@@ -237,7 +268,6 @@ export default function DashboardPage() {
                 </div>
               )}
 
-
               {dashboardData.recent.map((item) => {
                 const isLost = item.type === "LOST";
 
@@ -245,7 +275,7 @@ export default function DashboardPage() {
                   <Link
                     href={`/pages/item/${item._id}`}
                     key={item._id}
-                    className="flex items-center gap-3 rounded-xl border border-[#EEE9E0] p-3 transition hover:bg-[#FAF7F1] hover:border-[#B78636] hover:shadow-sm sm:gap-4 sm:p-4"
+                    className="flex items-center gap-3 rounded-xl border border-[#EEE9E0] p-3 transition hover:border-[#B78636] hover:bg-[#FAF7F1] hover:shadow-sm sm:gap-4 sm:p-4"
                   >
                     <div
                       className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lg"
@@ -278,18 +308,15 @@ export default function DashboardPage() {
                       {item.type}
                     </span>
 
-                    <span className="text-[#B78636] text-sm">
+                    <span className="text-sm text-[#B78636]">
                       View →
                     </span>
                   </Link>
                 );
               })}
-
-
             </div>
 
             <div className="mt-6 flex flex-wrap gap-4 border-t border-[#EEE9E0] pt-5">
-
               <Link
                 href="/pages/my-items"
                 className="text-xs font-semibold text-[#B78636] hover:underline"
@@ -310,13 +337,11 @@ export default function DashboardPage() {
               >
                 Found notifications →
               </Link>
-
             </div>
           </div>
 
           {/* Category chart */}
           <div className="rounded-2xl border border-[#E8E0D4] bg-white/80 p-5 sm:p-7 lg:col-span-2">
-
             <div className="mb-7">
               <p className="mb-1 font-space-mono text-[10px] uppercase tracking-[0.18em] text-[#B78636]">
                 Item breakdown
@@ -332,7 +357,6 @@ export default function DashboardPage() {
             </div>
 
             <div className="space-y-6">
-
               {!loading && dashboardData.byCategory.length === 0 && (
                 <p className="rounded-xl bg-[#F7F3EB] p-5 text-center text-xs text-[#85867E]">
                   No lost-item categories to display yet.
@@ -372,7 +396,6 @@ export default function DashboardPage() {
                   </div>
                 );
               })}
-
             </div>
 
             <div className="mt-8 rounded-xl bg-[#F7F3EB] p-4">
@@ -384,14 +407,12 @@ export default function DashboardPage() {
                 community reconnect people with their belongings.
               </p>
             </div>
-
           </div>
         </section>
 
         <p className="mt-8 text-center font-space-mono text-[10px] uppercase tracking-widest text-[#A3A196]">
           FoundIt Campus Registry · Dashboard
         </p>
-
       </div>
     </main>
   );

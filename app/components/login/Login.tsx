@@ -3,22 +3,28 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
 import { Api } from "@/lib/api";
 import { Auth } from "@/lib/auth";
 
+interface LoginMessage {
+    text: string;
+    type: "" | "success" | "error";
+}
+
 const Login = () => {
     const router = useRouter();
 
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState<boolean>(false);
 
-    const [message, setMessage] = useState({
+    const [message, setMessage] = useState<LoginMessage>({
         text: "",
         type: "",
     });
 
-    const handleLogin = async (e) => {
+    const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
 
         setMessage({
@@ -30,8 +36,7 @@ const Login = () => {
         const formData = new FormData(form);
 
         const data = {
-            email: String(formData.get("email") || "")
-                .trim(),
+            email: String(formData.get("email") || "").trim(),
             password: String(formData.get("password") || ""),
         };
 
@@ -59,7 +64,7 @@ const Login = () => {
                 router.push("/pages/dashboardpage");
             }
 
-        } catch (error) {
+        } catch (error: unknown) {
             setMessage({
                 text: error instanceof Error
                     ? error.message

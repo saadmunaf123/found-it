@@ -8,17 +8,30 @@ import { Menu, X } from "lucide-react";
 
 import { Auth } from "@/lib/auth";
 
+// User type
+interface User {
+    _id?: string;
+    name: string;
+    email?: string;
+    role: string;
+}
+
+interface NavLink {
+    name: string;
+    path: string;
+}
+
 const Navbar = () => {
     const pathname = usePathname();
     const router = useRouter();
 
-    const [user, setUser] = useState(null);
-    const [mobileOpen, setMobileOpen] = useState(false);
+    const [user, setUser] = useState<User | null>(null);
+    const [mobileOpen, setMobileOpen] = useState<boolean>(false);
 
     // Get logged-in user
     useEffect(() => {
         const updateUser = () => {
-            setUser(Auth.getUser());
+            setUser(Auth.getUser() as User | null);
         };
 
         updateUser();
@@ -36,20 +49,20 @@ const Navbar = () => {
     }, [pathname]);
 
     // Generate user initials
-    const initials = (name) => {
+    const initials = (name: string): string => {
         if (!name) return "U";
 
         return name
             .trim()
             .split(/\s+/)
-            .map((word) => word[0])
+            .map((word: string) => word[0])
             .join("")
             .slice(0, 2)
             .toUpperCase();
     };
 
     // Active route styling
-    const linkClass = (path) => {
+    const linkClass = (path: string): string => {
         const isActive = pathname === path;
 
         return `rounded px-2 py-2 sm:px-3 transition-colors ${
@@ -70,7 +83,7 @@ const Navbar = () => {
     };
 
     // Admin navigation links
-    const adminLinks = [
+    const adminLinks: NavLink[] = [
         { name: "Dashboard", path: "/pages/admin" },
         { name: "Users", path: "/pages/admin/users" },
         { name: "Items", path: "/pages/admin/items" },
@@ -79,7 +92,7 @@ const Navbar = () => {
     ];
 
     // Normal user navigation links
-    const userLinks = [
+    const userLinks: NavLink[] = [
         { name: "Browse", path: "/pages/browse" },
         ...(user
             ? [

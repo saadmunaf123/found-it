@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { FormEvent, ChangeEvent } from "react";
 import Link from "next/link";
 
 const API_URL =
@@ -27,19 +28,45 @@ const Categories = [
 // These must match your LostItem model
 const Statuses = ["all", "active", "claimed", "recovered"];
 
+interface Item {
+    _id: string;
+    title: string;
+    type: "LOST" | "FOUND";
+    status?: string;
+    imageUrl?: string;
+    category?: string;
+    location?: string;
+    createdAt?: string;
+}
+
+interface SearchFilters {
+    search: string;
+    type: string;
+    category: string;
+    status: string;
+}
+
+interface BrowseResponse {
+    items?: Item[];
+    pagination?: {
+        totalPages?: number;
+    };
+    message?: string;
+}
+
 const Search = () => {
-    const [search, setSearch] = useState("");
-    const [type, setType] = useState("all");
-    const [category, setCategory] = useState("all");
-    const [status, setStatus] = useState("active");
+    const [search, setSearch] = useState<string>("");
+    const [type, setType] = useState<string>("all");
+    const [category, setCategory] = useState<string>("all");
+    const [status, setStatus] = useState<string>("active");
 
-    const [items, setItems] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
-    const [page, setPage] = useState(1);
-    const [totalPages, setTotalPages] = useState(1);
+    const [items, setItems] = useState<Item[]>([]);
+    const [loading, setLoading] = useState<boolean>(true);
+    const [error, setError] = useState<string>("");
+    const [page, setPage] = useState<number>(1);
+    const [totalPages, setTotalPages] = useState<number>(1);
 
-    const fetchItems = async (currentPage = 1, filters = {}) => {
+    const fetchItems = async (currentPage: number = 1, filters: Partial<SearchFilters> = {}) => {
         try {
             setLoading(true);
             setError("");
@@ -57,7 +84,7 @@ const Search = () => {
                 `${API_URL}/api/items/browse?${params.toString()}`
             );
 
-            const data = await response.json();
+            const data: BrowseResponse = await response.json();
 
             if (!response.ok) {
                 throw new Error(data.message || "Unable to load items");
@@ -66,8 +93,12 @@ const Search = () => {
             setItems(data.items || []);
             setTotalPages(data.pagination?.totalPages || 1);
             setPage(currentPage);
-        } catch (err) {
-            setError(err.message || "Something went wrong");
+        } catch (err: unknown) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Something went wrong"
+            );
         } finally {
             setLoading(false);
         }
@@ -78,7 +109,7 @@ const Search = () => {
         fetchItems(1);
     }, []);
 
-    const handleSearch = (e) => {
+    const handleSearch = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         fetchItems(1);
     };
@@ -115,7 +146,7 @@ const Search = () => {
                             type="text"
                             id="search"
                             value={search}
-                            onChange={(e) => setSearch(e.target.value)}
+                            onChange={(e: ChangeEvent<HTMLInputElement>) => setSearch(e.target.value)}
                             placeholder="What are you looking for?"
                         />
                     </div>
@@ -127,7 +158,7 @@ const Search = () => {
                             className="w-full rounded border border-nav bg-white px-3 py-2 text-gray-700 focus:outline-none focus:ring-2 focus:ring-amber-600"
                             id="type"
                             value={type}
-                            onChange={(e) => setType(e.target.value)}
+                            onChange={(e: ChangeEvent<HTMLSelectElement>) => setType(e.target.value)}
                         >
                             {Types.map((value) => (
                                 <option key={value} value={value}>
@@ -144,7 +175,7 @@ const Search = () => {
                             className="w-full rounded border border-nav bg-white px-3 py-2 text-gray-700 focus:outline-none focus:ring-2 focus:ring-amber-600"
                             id="category"
                             value={category}
-                            onChange={(e) => setCategory(e.target.value)}
+                            onChange={(e: ChangeEvent<HTMLSelectElement>) => setCategory(e.target.value)}
                         >
                             {Categories.map((value) => (
                                 <option key={value} value={value}>
@@ -161,7 +192,7 @@ const Search = () => {
                             className="w-full rounded border border-nav bg-white px-3 py-2 text-gray-700 focus:outline-none focus:ring-2 focus:ring-amber-600"
                             id="status"
                             value={status}
-                            onChange={(e) => setStatus(e.target.value)}
+                            onChange={(e: ChangeEvent<HTMLSelectElement>) => setStatus(e.target.value)}
                         >
                             {Statuses.map((value) => (
                                 <option key={value} value={value}>

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -15,7 +15,6 @@ import {
   ChevronRight,
   Loader2,
   AlertCircle,
-  MapPin,
   CalendarDays,
   UserRound,
   X,
@@ -26,24 +25,61 @@ import { Auth } from "@/lib/auth";
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
+
+interface AdminItemReporter {
+  name?: string;
+  email?: string;
+}
+
+interface AdminItem {
+  _id: string;
+  title: string;
+  type: string;
+  status: string;
+  imageUrl?: string;
+  category?: string;
+  createdAt?: string | Date | null;
+  reportedBy?: AdminItemReporter | null;
+}
+
+interface AdminItemsPagination {
+  totalItems: number;
+  currentPage: number;
+  totalPages: number;
+  pageSize: number;
+}
+
+interface AdminItemsResponse {
+  items?: AdminItem[];
+  pagination?: Partial<AdminItemsPagination>;
+  message?: string;
+}
+
+const DEFAULT_ITEMS_PAGINATION: AdminItemsPagination = {
+  totalItems: 0,
+  currentPage: 1,
+  totalPages: 1,
+  pageSize: 10,
+};
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}
+
+
 export default function AdminItemsPage() {
   const router = useRouter();
 
-  const [items, setItems] = useState([]);
+  const [items, setItems] = useState<AdminItem[]>([]);
   const [search, setSearch] = useState("");
   const [type, setType] = useState("ALL");
   const [status, setStatus] = useState("ALL");
   const [page, setPage] = useState(1);
 
-  const [pagination, setPagination] = useState({
-    totalItems: 0,
-    currentPage: 1,
-    totalPages: 1,
-    pageSize: 10,
-  });
+  const [pagination, setPagination] = useState<AdminItemsPagination>(DEFAULT_ITEMS_PAGINATION);
 
   const [loading, setLoading] = useState(true);
-  const [deletingId, setDeletingId] = useState(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
   const [error, setError] = useState("");
@@ -89,7 +125,7 @@ export default function AdminItemsPage() {
           }
         );
 
-        const data = await response.json();
+        const data = (await response.json()) as AdminItemsResponse;
 
         if (!response.ok) {
           throw new Error(data.message || "Failed to load items");
@@ -97,18 +133,14 @@ export default function AdminItemsPage() {
 
         if (!cancelled) {
           setItems(data.items || []);
-          setPagination(
-            data.pagination || {
-              totalItems: 0,
-              currentPage: 1,
-              totalPages: 1,
-              pageSize: 10,
-            }
-          );
+          setPagination({
+            ...DEFAULT_ITEMS_PAGINATION,
+            ...data.pagination,
+          });
         }
-      } catch (err) {
+      } catch (err: unknown) {
         if (!cancelled) {
-          setError(err.message || "Unable to load items");
+          setError(getErrorMessage(err, "Unable to load items"));
         }
       } finally {
         if (!cancelled) {
@@ -125,7 +157,7 @@ export default function AdminItemsPage() {
   }, [search, type, status, page, refreshKey, router]);
 
   // Delete item
-  const handleDelete = async (item) => {
+  const handleDelete = async (item: AdminItem): Promise<void> => {
     const confirmed = window.confirm(
       `Are you sure you want to delete "${item.title}"? This action cannot be undone.`
     );
@@ -149,7 +181,7 @@ export default function AdminItemsPage() {
         }
       );
 
-      const data = await response.json();
+      const data = (await response.json()) as { message?: string };
 
       if (!response.ok) {
         throw new Error(data.message || "Failed to delete item");
@@ -163,14 +195,14 @@ export default function AdminItemsPage() {
       } else {
         setRefreshKey((prev) => prev + 1);
       }
-    } catch (err) {
-      setError(err.message || "Failed to delete item");
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Failed to delete item"));
     } finally {
       setDeletingId(null);
     }
   };
 
-  const formatDate = (date) => {
+  const formatDate = (date?: string | Date | null): string => {
     if (!date) return "N/A";
 
     return new Date(date).toLocaleDateString("en-IN", {
@@ -180,28 +212,28 @@ export default function AdminItemsPage() {
     });
   };
 
-  const changeType = (value) => {
+  const changeType = (value: string): void => {
     setType(value);
     setPage(1);
   };
 
-  const changeStatus = (value) => {
+  const changeStatus = (value: string): void => {
     setStatus(value);
     setPage(1);
   };
 
-  const changeSearch = (value) => {
+  const changeSearch = (value: string): void => {
     setSearch(value);
     setPage(1);
   };
 
-  const typeStyle = (itemType) =>
+  const typeStyle = (itemType: string): string =>
     itemType === "LOST"
       ? "bg-red-100 text-red-700"
       : "bg-green-100 text-green-700";
 
-  const statusStyle = (itemStatus) => {
-    const styles = {
+  const statusStyle = (itemStatus: string): string => {
+    const styles: Record<string, string> = {
       ACTIVE: "bg-green-100 text-green-700",
       CLAIMED: "bg-amber-100 text-amber-700",
       RECOVERED: "bg-blue-100 text-blue-700",
@@ -308,7 +340,7 @@ export default function AdminItemsPage() {
               <input
                 type="text"
                 value={search}
-                onChange={(e) => changeSearch(e.target.value)}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => changeSearch(e.target.value)}
                 placeholder="Search items..."
                 className="w-full border border-gray-200 rounded-xl py-3 pl-11 pr-4 outline-none focus:ring-2 focus:ring-orange-200 focus:border-[#D97757]"
               />
@@ -316,7 +348,7 @@ export default function AdminItemsPage() {
 
             <select
               value={type}
-              onChange={(e) => changeType(e.target.value)}
+              onChange={(e: ChangeEvent<HTMLSelectElement>) => changeType(e.target.value)}
               className="w-full border border-gray-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-orange-200"
             >
               <option value="ALL">All Types</option>
@@ -326,7 +358,7 @@ export default function AdminItemsPage() {
 
             <select
               value={status}
-              onChange={(e) => changeStatus(e.target.value)}
+              onChange={(e: ChangeEvent<HTMLSelectElement>) => changeStatus(e.target.value)}
               className="w-full border border-gray-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-orange-200"
             >
               <option value="ALL">All Statuses</option>

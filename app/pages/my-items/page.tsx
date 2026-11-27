@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import type { ChangeEvent, FormEvent, ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -25,21 +26,71 @@ import {
 import { Api } from "@/lib/api";
 import { Auth } from "@/lib/auth";
 
+
+type ItemType = "LOST" | "FOUND";
+type ItemStatus = "ACTIVE" | "CLAIMED" | "RECOVERED";
+type TypeFilter = "ALL" | ItemType;
+type StatusFilter = "ALL" | ItemStatus;
+
+interface Item {
+    _id: string;
+    title: string;
+    type: ItemType;
+    status?: ItemStatus;
+    category?: string;
+    brand?: string;
+    color?: string;
+    location?: string;
+    date?: string;
+    createdAt?: string;
+    description?: string;
+    imageUrl?: string;
+}
+
+interface ItemsResponse {
+    items?: Item[];
+}
+
+interface EditForm {
+    title: string;
+    category: string;
+    brand: string;
+    color: string;
+    location: string;
+    date: string;
+    description: string;
+    image: File | null;
+}
+
+interface ItemFilter {
+    label: string;
+    value: TypeFilter;
+}
+
+interface ItemStat {
+    label: string;
+    value: number;
+    color: string;
+    bg: string;
+    icon: ReactNode;
+}
+
+
 export default function MyItemsPage() {
     const router = useRouter();
 
-    const [items, setItems] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
-    const [search, setSearch] = useState("");
-    const [activeFilter, setActiveFilter] = useState("ALL");
-    const [statusFilter, setStatusFilter] = useState("ALL");
-    const [recoveringId, setRecoveringId] = useState(null);
-    const [authRequired, setAuthRequired] = useState(false);
+    const [items, setItems] = useState<Item[]>([]);
+    const [loading, setLoading] = useState<boolean>(true);
+    const [error, setError] = useState<string>("");
+    const [search, setSearch] = useState<string>("");
+    const [activeFilter, setActiveFilter] = useState<TypeFilter>("ALL");
+    const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
+    const [recoveringId, setRecoveringId] = useState<string | null>(null);
+    const [authRequired, setAuthRequired] = useState<boolean>(false);
 
     // Edit and delete state
-    const [editingItem, setEditingItem] = useState(null);
-    const [editForm, setEditForm] = useState({
+    const [editingItem, setEditingItem] = useState<Item | null>(null);
+    const [editForm, setEditForm] = useState<EditForm>({
         title: "",
         category: "",
         brand: "",
@@ -49,8 +100,8 @@ export default function MyItemsPage() {
         description: "",
         image: null,
     });
-    const [savingEdit, setSavingEdit] = useState(false);
-    const [deletingId, setDeletingId] = useState(null);
+    const [savingEdit, setSavingEdit] = useState<boolean>(false);
+    const [deletingId, setDeletingId] = useState<string | null>(null);
 
     const loadItems = async () => {
         try {
@@ -67,11 +118,11 @@ export default function MyItemsPage() {
 
             setAuthRequired(false);
 
-            const response = await Api.getMyItems();
+            const response = (await Api.getMyItems()) as ItemsResponse;
 
             setItems(response.items || []);
-        } catch (err) {
-            setError(err.message || "Failed to load your items");
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : "Failed to load your items");
         } finally {
             setLoading(false);
         }
@@ -124,7 +175,7 @@ export default function MyItemsPage() {
         });
     }, [items, activeFilter, statusFilter, search]);
 
-    const formatDate = (date) => {
+    const formatDate = (date: string | undefined) => {
         if (!date) return "Date not specified";
 
         return new Date(date).toLocaleDateString("en-IN", {
@@ -134,7 +185,7 @@ export default function MyItemsPage() {
         });
     };
 
-    const handleRecovered = async (itemId) => {
+    const handleRecovered = async (itemId: string) => {
         const confirmed = window.confirm(
             "Are you sure you want to mark this item as recovered?"
         );
@@ -154,9 +205,9 @@ export default function MyItemsPage() {
                         : item
                 )
             );
-        } catch (err) {
+        } catch (err: unknown) {
             setError(
-                err.message || "Unable to update item status"
+                err instanceof Error ? err.message : "Unable to update item status"
             );
         } finally {
             setRecoveringId(null);
@@ -164,7 +215,7 @@ export default function MyItemsPage() {
     };
 
     // Open the edit form with the selected item's existing details
-    const handleEditClick = (item) => {
+    const handleEditClick = (item: Item) => {
         setError("");
         setEditingItem(item);
         setEditForm({
@@ -179,15 +230,16 @@ export default function MyItemsPage() {
         });
     };
 
-    const handleEditChange = (e) => {
-        const { name, value, files } = e.target;
+    const handleEditChange = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        const { name, value } = e.target;
+        const files = e.target instanceof HTMLInputElement ? e.target.files : null;
         setEditForm((previous) => ({
             ...previous,
             [name]: name === "image" ? (files?.[0] || null) : value,
         }));
     };
 
-    const handleUpdateItem = async (e) => {
+    const handleUpdateItem = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
 
         if (!editingItem) return;
@@ -220,14 +272,14 @@ export default function MyItemsPage() {
             );
 
             setEditingItem(null);
-        } catch (err) {
-            setError(err.message || "Failed to update item");
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : "Failed to update item");
         } finally {
             setSavingEdit(false);
         }
     };
 
-    const handleDeleteItem = async (item) => {
+    const handleDeleteItem = async (item: Item) => {
         const confirmed = window.confirm(
             `Are you sure you want to delete "${item.title}"? This action cannot be undone.`
         );
@@ -243,20 +295,20 @@ export default function MyItemsPage() {
             setItems((previousItems) =>
                 previousItems.filter((currentItem) => currentItem._id !== item._id)
             );
-        } catch (err) {
-            setError(err.message || "Failed to delete item");
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : "Failed to delete item");
         } finally {
             setDeletingId(null);
         }
     };
 
-    const filters = [
+    const filters: ItemFilter[] = [
         { label: "All Items", value: "ALL" },
         { label: "Lost Items", value: "LOST" },
         { label: "Found Items", value: "FOUND" },
     ];
 
-    const statusStyles = {
+    const statusStyles: Record<ItemStatus, string> = {
         ACTIVE: "bg-green-100 text-green-700",
         CLAIMED: "bg-amber-100 text-amber-700",
         RECOVERED: "bg-blue-100 text-blue-700",
@@ -340,7 +392,7 @@ export default function MyItemsPage() {
 
                 {/* Statistics */}
                 <section className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    {[
+                    {([
                         {
                             label: "Total Reports",
                             value: totalItems,
@@ -369,7 +421,7 @@ export default function MyItemsPage() {
                             bg: "#EEF1F5",
                             icon: <CheckCircle2 size={20} />,
                         },
-                    ].map((stat) => (
+                    ] satisfies ItemStat[]).map((stat: ItemStat) => (
                         <div
                             key={stat.label}
                             className="rounded-2xl border border-[#E8E0D4] bg-white/80 p-5 transition hover:-translate-y-1 hover:shadow-md"
@@ -414,7 +466,7 @@ export default function MyItemsPage() {
                             <input
                                 type="text"
                                 value={search}
-                                onChange={(e) => setSearch(e.target.value)}
+                                onChange={(e: ChangeEvent<HTMLInputElement>) => setSearch(e.target.value)}
                                 placeholder="Search by title, category, brand or location..."
                                 className="w-full rounded-full border border-[#E8E0D4] bg-[#FAF8F3] py-3 pl-11 pr-4 text-sm outline-none transition focus:border-[#B78636] focus:ring-2 focus:ring-[#B78636]/10"
                             />
@@ -444,8 +496,8 @@ export default function MyItemsPage() {
                             Status:
                         </span>
 
-                        {["ALL", "ACTIVE", "CLAIMED", "RECOVERED"].map(
-                            (status) => (
+                        {(["ALL", "ACTIVE", "CLAIMED", "RECOVERED"] as StatusFilter[]).map(
+                            (status: StatusFilter) => (
                                 <button
                                     key={status}
                                     onClick={() => setStatusFilter(status)}

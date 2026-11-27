@@ -2,26 +2,28 @@
 "use client";
 
 import { useRef, useState, useEffect } from "react";
+import type { ChangeEvent, DragEvent, FormEvent, KeyboardEvent } from "react";
 import LostFooter from "./LostFooter";
 import LostHero from "./LostHero";
 import { Api } from "@/lib/api";
 
 export default function Lost() {
     // Keep LOST type hardcoded
-    const type = "LOST";
     const isLost = true;
-    const isFound = false;
 
-    const [file, setFile] = useState(null);
-    const [preview, setPreview] = useState("");
-    const [loading, setLoading] = useState(false);
+    const [file, setFile] = useState<File | null>(null);
+    const [preview, setPreview] = useState<string>("");
+    const [loading, setLoading] = useState<boolean>(false);
 
-    const [message, setMessage] = useState({
+    const [message, setMessage] = useState<{
+        text: string;
+        type: "" | "success" | "error";
+    }>({
         text: "",
         type: "",
     });
 
-    const fileRef = useRef(null);
+    const fileRef = useRef<HTMLInputElement>(null);
 
     // Clean up image preview URL
     useEffect(() => {
@@ -33,7 +35,7 @@ export default function Lost() {
     }, [preview]);
 
     // Handle image selection
-    function handleFile(selectedFile) {
+    function handleFile(selectedFile: File | undefined) {
         if (!selectedFile) return;
 
         if (!selectedFile.type.startsWith("image/")) {
@@ -61,7 +63,7 @@ export default function Lost() {
 
     // Submit lost item report
 
-    async function handleSubmit(e) {
+    async function handleSubmit(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
 
         setMessage({
@@ -112,7 +114,7 @@ export default function Lost() {
             setFile(null);
             setPreview("");
 
-        } catch (error) {
+        } catch (error: unknown) {
             setMessage({
                 text: error instanceof Error
                     ? error.message
@@ -407,17 +409,17 @@ export default function Lost() {
                                     type="file"
                                     accept="image/*"
                                     className="sr-only"
-                                    onChange={(e) => handleFile(e.target.files?.[0])}
+                                    onChange={(e: ChangeEvent<HTMLInputElement>) => handleFile(e.target.files?.[0])}
                                 />
 
                                 <div
-                                    onDragOver={(e) => e.preventDefault()}
-                                    onDrop={(e) => {
+                                    onDragOver={(e: DragEvent<HTMLDivElement>) => e.preventDefault()}
+                                    onDrop={(e: DragEvent<HTMLDivElement>) => {
                                         e.preventDefault();
                                         handleFile(e.dataTransfer.files?.[0]);
                                     }}
                                     onClick={() => fileRef.current?.click()}
-                                    onKeyDown={(e) => {
+                                    onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => {
                                         if (
                                             e.key === "Enter" ||
                                             e.key === " "

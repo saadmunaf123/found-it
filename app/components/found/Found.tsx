@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useEffect } from "react";
+import type { FormEvent, DragEvent, ChangeEvent, KeyboardEvent } from "react";
 import { Api } from "@/lib/api";
 
 export default function Lost() {
@@ -10,20 +11,21 @@ export default function Lost() {
     //   const isLost = type === "LOST";
     //   const isFound = type === "FOUND";
 
-    const type = "FOUND";
     const isLost = false;
-    const isFound = true;
 
-    const [file, setFile] = useState(null);
-    const [preview, setPreview] = useState("");
-    const [loading, setLoading] = useState(false);
+    const [file, setFile] = useState<File | null>(null);
+    const [preview, setPreview] = useState<string>("");
+    const [loading, setLoading] = useState<boolean>(false);
 
-    const [message, setMessage] = useState({
+    const [message, setMessage] = useState<{
+        text: string;
+        type: "" | "success" | "error";
+    }>({
         text: "",
         type: "",
     });
 
-    const fileRef = useRef(null);
+    const fileRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
         return () => {
@@ -31,7 +33,7 @@ export default function Lost() {
         };
     }, [preview]);
 
-    function handleFile(selectedFile) {
+    function handleFile(selectedFile: File | undefined) {
         if (!selectedFile) return;
 
         if (!selectedFile.type.startsWith("image/")) {
@@ -74,7 +76,7 @@ export default function Lost() {
     const labelClass =
         "mb-2 block text-[10px] font-bold uppercase tracking-[0.18em] text-[#68685F]";
 
-    async function handleSubmit(e) {
+    async function handleSubmit(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
 
         setMessage({
@@ -92,14 +94,14 @@ export default function Lost() {
             String(formData.get("title") || "").trim()
         );
 
-        itemData.append("category", formData.get("category") || "");
-        itemData.append("brand", formData.get("brand") || "");
-        itemData.append("color", formData.get("color") || "");
-        itemData.append("location", formData.get("location") || "");
-        itemData.append("date", formData.get("date") || "");
+        itemData.append("category", String(formData.get("category") || ""));
+        itemData.append("brand", String(formData.get("brand") || ""));
+        itemData.append("color", String(formData.get("color") || ""));
+        itemData.append("location", String(formData.get("location") || ""));
+        itemData.append("date", String(formData.get("date") || ""));
         itemData.append(
             "description",
-            formData.get("description") || ""
+            String(formData.get("description") || "")
         );
 
         itemData.append("type", "FOUND");
@@ -542,17 +544,19 @@ export default function Lost() {
                                     type="file"
                                     accept="image/*"
                                     className="sr-only"
-                                    onChange={(e) => handleFile(e.target.files?.[0])}
+                                    onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                                        handleFile(e.target.files?.[0])
+                                    }
                                 />
 
                                 <div
-                                    onDragOver={(e) => e.preventDefault()}
-                                    onDrop={(e) => {
+                                    onDragOver={(e: DragEvent<HTMLDivElement>) => e.preventDefault()}
+                                    onDrop={(e: DragEvent<HTMLDivElement>) => {
                                         e.preventDefault();
                                         handleFile(e.dataTransfer.files?.[0]);
                                     }}
                                     onClick={() => fileRef.current?.click()}
-                                    onKeyDown={(e) => {
+                                    onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => {
                                         if (e.key === "Enter" || e.key === " ") {
                                             e.preventDefault();
                                             fileRef.current?.click();
@@ -624,7 +628,6 @@ export default function Lost() {
                                     className="group flex w-full items-center justify-center gap-3 rounded-xl bg-[#263238] px-5 py-4 font-tag text-xs font-bold uppercase tracking-[0.17em] text-white shadow-[0_6px_15px_rgba(38,50,56,0.13)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#35464D] hover:shadow-lg active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60"
                                 >
                                     {loading ? "Submitting..." : "Submit report"}
-                                    Submit report
                                     <span
                                         className="flex h-7 w-7 items-center justify-center rounded-lg transition group-hover:translate-x-1"
                                         style={{ backgroundColor: accent }}

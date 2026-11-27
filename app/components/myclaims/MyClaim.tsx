@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import type { ChangeEvent, ReactNode } from "react";
 import Link from "next/link";
 import {
     Search,
@@ -20,13 +21,49 @@ import {
 import { Api } from "@/lib/api";
 import { Auth } from "@/lib/auth";
 
+type ClaimStatus = "PENDING" | "APPROVED" | "REJECTED";
+
+interface ClaimedItem {
+    _id?: string;
+    title?: string;
+    type?: string;
+    imageUrl?: string;
+    status?: string;
+}
+
+interface Claim {
+    _id: string;
+    status?: ClaimStatus | string;
+    item?: ClaimedItem | null;
+    description?: string;
+    createdAt?: string;
+}
+
+interface ClaimsResponse {
+    claims?: Claim[];
+}
+
+interface ClaimFilter {
+    label: string;
+    value: "ALL" | ClaimStatus;
+}
+
+interface ClaimStat {
+    label: string;
+    value: number;
+    color: string;
+    bg: string;
+    icon: ReactNode;
+}
+
+
 export default function MyClaim() {
-    const [claims, setClaims] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
-    const [search, setSearch] = useState("");
-    const [activeFilter, setActiveFilter] = useState("ALL");
-    const [authRequired, setAuthRequired] = useState(false);
+    const [claims, setClaims] = useState<Claim[]>([]);
+    const [loading, setLoading] = useState<boolean>(true);
+    const [error, setError] = useState<string>("");
+    const [search, setSearch] = useState<string>("");
+    const [activeFilter, setActiveFilter] = useState<"ALL" | ClaimStatus>("ALL");
+    const [authRequired, setAuthRequired] = useState<boolean>(false);
 
     const loadClaims = async () => {
         try {
@@ -43,10 +80,10 @@ export default function MyClaim() {
 
             setAuthRequired(false);
 
-            const response = await Api.getMyClaims();
+            const response = (await Api.getMyClaims()) as ClaimsResponse;
             setClaims(response.claims || []);
-        } catch (err) {
-            setError(err.message || "Failed to load your claims");
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : "Failed to load your claims");
         } finally {
             setLoading(false);
         }
@@ -86,7 +123,7 @@ export default function MyClaim() {
         });
     }, [claims, activeFilter, search]);
 
-    const formatDate = (date) => {
+    const formatDate = (date: string | undefined) => {
         if (!date) return "Date not available";
 
         return new Date(date).toLocaleDateString("en-IN", {
@@ -96,19 +133,19 @@ export default function MyClaim() {
         });
     };
 
-    const statusStyles = {
+    const statusStyles: Record<ClaimStatus, string> = {
         PENDING: "bg-amber-100 text-amber-700",
         APPROVED: "bg-green-100 text-green-700",
         REJECTED: "bg-red-100 text-red-700",
     };
 
-    const statusIcons = {
+    const statusIcons: Record<ClaimStatus, ReactNode> = {
         PENDING: <Clock3 size={15} />,
         APPROVED: <CheckCircle2 size={15} />,
         REJECTED: <XCircle size={15} />,
     };
 
-    const filters = [
+    const filters: ClaimFilter[] = [
         { label: "All Claims", value: "ALL" },
         { label: "Pending", value: "PENDING" },
         { label: "Approved", value: "APPROVED" },
@@ -181,7 +218,7 @@ export default function MyClaim() {
 
                 {/* Statistics */}
                 <section className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    {[
+                    {([
                         {
                             label: "Total Claims",
                             value: claims.length,
@@ -210,7 +247,7 @@ export default function MyClaim() {
                             bg: "#FFF0E9",
                             icon: <XCircle size={20} />,
                         },
-                    ].map((stat) => (
+                    ] satisfies ClaimStat[]).map((stat: ClaimStat) => (
                         <div
                             key={stat.label}
                             className="rounded-2xl border border-[#E8E0D4] bg-white/80 p-5 transition hover:-translate-y-1 hover:shadow-md"
@@ -253,7 +290,7 @@ export default function MyClaim() {
                             <input
                                 type="text"
                                 value={search}
-                                onChange={(e) => setSearch(e.target.value)}
+                                onChange={(e: ChangeEvent<HTMLInputElement>) => setSearch(e.target.value)}
                                 placeholder="Search by item name or claim description..."
                                 className="w-full rounded-full border border-[#E8E0D4] bg-[#FAF8F3] py-3 pl-11 pr-4 text-sm outline-none transition focus:border-[#B78636] focus:ring-2 focus:ring-[#B78636]/10"
                             />
@@ -376,7 +413,7 @@ export default function MyClaim() {
                     <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
                         {filteredClaims.map((claim) => {
                             const item = claim.item || {};
-                            const status = claim.status || "PENDING";
+                            const status: ClaimStatus = claim.status === "APPROVED" || claim.status === "REJECTED" ? claim.status : "PENDING";
 
                             return (
                                 <article
